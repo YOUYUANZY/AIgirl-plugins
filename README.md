@@ -19,4 +19,4 @@
 - [表情](plugins/stickers/README.md) · 1.2.3
 - [工具管理](plugins/tool_manager/README.md) · 1.0.4
 - [费用](plugins/usage/README.md) · 1.0.3
-- [语音](plugins/voice/README.md) · 1.5.2
+- [语音](plugins/voice/README.md) · 1.5.3

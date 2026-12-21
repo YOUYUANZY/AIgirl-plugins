@@ -6,7 +6,7 @@ Windows x64 / CPython 3.12
 一、Python 发行文件
 
 这里的 SHA-256 取自 PyPI 发布元数据，适用于原始 wheel 文件。
-语音插件只从这些发行包中收集运行所需的文件，生成的插件 ZIP 有独立的 SHA-256。
+PyAV 只取 Python 绑定及其元数据，av.libs/ 改用下述本地构建。其他 Python 依赖沿用原始发行文件。
 
 av-18.1.0-cp311-abi3-win_amd64.whl
 ea1480b7a8d5405cb5f382b344731bf125fd2c1c6fae3964f6c48595628387ff
@@ -31,62 +31,32 @@ https://pypi.org/project/numpy/2.3.4/#files
 onnxruntime.dll
 7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25
 
-avutil-60-cc1777f859dcfd98b8019bdf459e774e.dll
-ff4aae43357698825fa5392764d3b680e36c1846b75677bdbf313d8c141ece6d
+三、FFmpeg 音频构建
 
-libx264-165-f3a909470ddc2d85ed21eda3d0fb7954.dll
-f3a909470ddc2d85ed21eda3d0fb795404382727c59efa502e3b71cb5ef1aebc
-
-libx265-efe48a158520a59ef99c0a0b3eb835ae.dll
-57b1a6cad779aa841985cbdc22539802dd0c15f5832f1783bf38e72e09929f60
-
-三、FFmpeg 构建及源文件
-
-PyAV 18.1.0 选择 pyav-ffmpeg 8.1.2-1。下面列出 PyAV 的选版记录，以及 pyav-ffmpeg
-升级至 8.1.2 时的源码清单、构建选项与补丁。该清单没有覆盖 Windows 工具链的全部运行库。
-完整构建还需核实实际使用的构建环境和 wheel 修复步骤。
-
-https://github.com/PyAV-Org/PyAV/blob/v18.1.0/scripts/ffmpeg-8.1.json
-https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/scripts/pkg.py
-https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/scripts/build-ffmpeg.py
-https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/patches/ffmpeg.patch
-
-以下 SHA-256 来自上述 pyav-ffmpeg 源码清单，供核对下载的原始压缩包。
-
-ffmpeg  464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
+ffmpeg-8.1.2.tar.xz
+464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz
 
-x264  6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224
-https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2
+使用未修改的 FFmpeg 源码。仓库 harness_desktop/voice_ffmpeg.py 记录完整的 configure 和
+make 参数，含本机解码器、重采样、导入库命名和链接选项。未使用 PyAV 通用构建的源码补丁。
+复现时在插件仓根目录准备 Windows x64 的 Python 3.12、PyAV 18.1.0 和 MSYS2 UCRT64，
+安装 make、diffutils、perl、gcc、binutils 等工具后运行以下命令。替换本机 MSYS2 路径。
 
-x265  40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210
-https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz
+python -B harness_desktop/voice_ffmpeg.py ffmpeg-8.1.2.tar.xz --msys2 C:/msys64 --jobs 8
 
-dav1d  e099f53253f6c247580c554d53a13f1040638f2066edc3c740e4c2f15174ce22
-https://code.videolan.org/videolan/dav1d/-/archive/1.5.3/dav1d-1.5.3.tar.bz2
+生成目录 runtime/release-tools/voice-ffmpeg-8.1.2/。打包时仅使用构建清单内的共享库。
+可从语音包 workers/audio/dependencies/av.libs/build.json 查看每个 DLL 的 SHA-256。
+保留文件名即可在自己的插件副本中替换共享库。替换后应重新打包安装。
 
-libsvtav1  184162d3db3a4448882b17230413b4938ca252eef6b3c5e2f1236b2fcf497881
-https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.1.0/SVT-AV1-v4.1.0.tar.bz2
+1.5.3 构建工具版本
+mingw-w64-ucrt-x86_64-gcc 15.2.0-13
+mingw-w64-ucrt-x86_64-binutils 2.46-2
+mingw-w64-ucrt-x86_64-libwinpthread 14.0.0.r1.gbd663f0e1-1
+https://www.msys2.org/
+https://github.com/mingw-w64/mingw-w64/tree/bd663f0e1/mingw-w64-libraries/winpthreads
 
-vpx  7a479a3c66b9f5d5542a4c6a1b7d3768a983b1e5c14c60a9396edc9b649e015c
-https://github.com/webmproject/libvpx/archive/refs/tags/v1.16.0.tar.gz
+四、许可与通告原文（含开发环境 PyAV wheel 的附带通告）
 
-webp  93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136
-https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz
-
-libvpl  d60931937426130ddad9f1975c010543f0da99e67edb1c6070656b7947f633b6
-https://github.com/intel/libvpl/archive/refs/tags/v2.16.0.tar.gz
-
-lame  ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
-https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz
-
-opus  6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
-https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz
-
-opencore-amr  483eb4061088e2b34b358e47540b5d495a96cd468e361050fae615b1809dc4a1
-https://downloads.sourceforge.net/project/opencore-amr/opencore-amr/opencore-amr-0.1.6.tar.gz
-
-四、许可与通告原文
 
 ONNX-Runtime-LICENSE.txt
 https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE

@@ -4,26 +4,32 @@ from importlib.metadata import distribution
 from pathlib import Path
 from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_LZMA
 import json
 import re
 import sys
 import tomllib
 from time import sleep
 
+if __package__:
+    from . import voice_ffmpeg
+else:
+    import voice_ffmpeg
+
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = {"presets": ("engine", "requirements.txt"), "voice": ("audio", "requirements-asr.txt")}
 
 
-def prepare(plugin: str, folder: Path):
+def prepare(plugin: str, folder: Path, *, release: bool = False):
     component, requirements = COMPONENTS[plugin]
     versions = dict(line.split("==") for line in (folder / requirements).read_text("utf8").splitlines()
                     if line and not line.startswith("#"))
     if plugin == "voice":
         versions["sherpa-onnx-core"] = versions["sherpa-onnx"]
+    libraries = voice_ffmpeg.release_libraries() if release and plugin == "voice" else []
     dest = folder / "workers" / component / "dependencies"
     if dest.exists():
-        if json.loads((dest / "versions.json").read_text("utf8")) != versions:
+        if release or json.loads((dest / "versions.json").read_text("utf8")) != versions:
             raise ValueError(f"请先移走旧组件目录 {dest}")
         return
     with TemporaryDirectory(dir=dest.parent) as temporary:
@@ -35,6 +41,8 @@ def prepare(plugin: str, folder: Path):
             for path in dist.files:
                 if path.is_absolute() or {"..", "__pycache__", "tests", "test"} & set(path.parts):
                     continue
+                if libraries and path.parts[0] == "av.libs":
+                    continue
                 if path.suffix in {".pyc", ".pyi", ".pxd", ".pyx", ".h", ".hpp", ".lib"}:
                     continue
                 if path.name in {"RECORD", "direct_url.json", "INSTALLER", "REQUESTED"}:
@@ -42,6 +50,13 @@ def prepare(plugin: str, folder: Path):
                 target = stage / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 copyfile(path.locate(), target)
+        if libraries:
+            libs = stage / "av.libs"
+            libs.mkdir()
+            for library in libraries:
+                copyfile(library, libs / library.name)
+            copyfile(voice_ffmpeg.CACHE / "build.json", libs / "build.json")
+            versions["ffmpeg-audio"] = voice_ffmpeg.VERSION
         if plugin == "presets":
             # V8 reads its narrow ICU path in the Windows system code page. The component cwd is fixed.
             library = stage / "py_mini_racer/_dll.py"
@@ -76,9 +91,9 @@ def package(plugin: str, output: Path, *, source_root: Path = ROOT / "plugins") 
         return _archive(plugin, output, folder)
 
 
-def add_file(archive: ZipFile, name: str, payload: bytes):
+def add_file(archive: ZipFile, name: str, payload: bytes, *, compression: int = ZIP_DEFLATED):
     # ZipInfo 使用固定时间，复制或重新装配相同文件不会改变插件摘要。
-    archive.writestr(ZipInfo(name), payload, compress_type=ZIP_DEFLATED, compresslevel=7)
+    archive.writestr(ZipInfo(name), payload, compress_type=compression, compresslevel=7)
 
 
 def voice_defaults(path: Path) -> bytes:
@@ -95,7 +110,7 @@ def _archive(plugin: str, output: Path, folder: Path) -> Path:
     if meta["id"] != plugin or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?", meta["version"]):
         raise ValueError("插件 ID 或版本不匹配")
     if plugin in COMPONENTS:
-        prepare(plugin, folder)
+        prepare(plugin, folder, release=True)
     output.mkdir(exist_ok=True, parents=True)
     dest = output / f'{plugin}-{meta["version"]}.zip'
     with ZipFile(dest, "w", ZIP_DEFLATED, compresslevel=7) as archive:
@@ -113,7 +128,10 @@ def _archive(plugin: str, output: Path, folder: Path) -> Path:
             if plugin == "voice" and name.as_posix() == "config.toml":
                 add_file(archive, "config.toml", voice_defaults(item))
             else:
-                add_file(archive, name.as_posix(), item.read_bytes())
+                payload = item.read_bytes()
+                large_library = (plugin == "voice" and item.suffix.lower() in {".pyd", ".dll"}
+                                 and len(payload) >= 256 * 1024)
+                add_file(archive, name.as_posix(), payload, compression=ZIP_LZMA if large_library else ZIP_DEFLATED)
         if plugin == "presets" and not (folder / "LICENSE").exists():
             add_file(archive, "LICENSE", (folder / "vendor/st-macros/upstream/LICENSE").read_bytes())
     return dest
