@@ -1,0 +1,2 @@
+template_timeout_seconds = 15
+template_heap_mib = 128

@@ -1,0 +1,32 @@
+{
+  "id": "presets",
+  "title": "预设",
+  "version": "3.2.1",
+  "host_api": 1,
+  "requires": [
+    "page",
+    "page_state",
+    "page_data",
+    "page_download",
+    "command",
+    "private_data",
+    "turn_policy",
+    "turn_policy_state",
+    "context_window",
+    "turn_preview",
+    "material_sources",
+    "turn_facts",
+    "window_projection",
+    "python_worker"
+  ],
+  "frontend": "ui/index.html",
+  "backend": "plugin.py",
+  "python_workers": {
+    "engine": {
+      "target": "cp312-win_amd64",
+      "imports": [
+        "py_mini_racer"
+      ]
+    }
+  }
+}

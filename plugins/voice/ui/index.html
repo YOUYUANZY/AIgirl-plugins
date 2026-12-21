@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>语音</title>
+  <link rel="stylesheet" href="/native/ui/theme.css">
+  <script src="/native/ui/theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="/native/ui/expand-field.css">
+  <script defer src="/native/ui/expand-field.js"></script>
+</head>
+<body>
+  <main>
+    <p id="status" role="status"></p>
+    <section aria-labelledby="library-title">
+      <header>
+        <h2 id="library-title">语音合成</h2>
+        <button id="disable" type="button" hidden>关闭伴侣语音</button>
+      </header>
+      <p id="current" class="hint"></p>
+      <form id="synthesis" class="editor">
+        <div class="pickers">
+          <label>合成模型<select id="tts-model" disabled></select></label>
+          <label id="reference-choice">参考音色<select id="voice" disabled></select></label>
+        </div>
+        <p id="tts-hint" class="hint"></p>
+        <div id="tts-fields" class="fields"></div>
+        <p id="resources" class="issue" role="status"></p>
+        <div class="controls actions">
+          <button id="save" type="button" disabled>应用给当前伴侣</button>
+          <small id="apply-note"></small>
+        </div>
+      </form>
+      <form id="audition" hidden>
+        <div class="field-caption"><label for="phrase">试听文字</label><expand-field for="phrase" label="试听文字"></expand-field></div>
+        <div class="controls">
+          <textarea id="phrase" rows="2" required></textarea>
+          <button id="generate" type="button" disabled>生成试听</button>
+        </div>
+        <small id="audition-note"></small>
+        <button id="replay" type="button" hidden>播放上次试听</button>
+        <audio id="player" controls hidden aria-label="合成试听"></audio>
+      </form>
+    </section>
+    <details id="add">
+      <summary>＋ 克隆音色</summary>
+      <form id="clone">
+        <label for="file">参考录音</label>
+        <input id="file" type="file" required aria-describedby="limits">
+        <small id="limits"></small>
+        <audio id="reference-player" controls hidden aria-label="参考录音"></audio>
+        <label for="title">音色名称</label>
+        <input id="title" maxlength="80" required>
+        <div class="field-caption"><label for="transcript">录音原文 <small id="transcript-hint"></small></label><expand-field for="transcript" label="录音原文"></expand-field></div>
+        <textarea id="transcript" rows="2" maxlength="2000" placeholder="录音里实际说的话"></textarea>
+        <button id="create" type="button" disabled>创建音色</button>
+      </form>
+    </details>
+    <section aria-labelledby="recognition-title">
+      <header><h2 id="recognition-title">录音转写</h2></header>
+      <p id="asr-current" class="hint"></p>
+      <form id="recognition" class="editor">
+        <label>转写模型<select id="asr-model" disabled></select></label>
+        <p id="asr-hint" class="hint"></p>
+        <div id="asr-fields" class="fields"></div>
+        <p id="asr-issue" class="issue" role="status"></p>
+        <div class="controls actions">
+          <button id="save-asr" type="button" disabled>保存本机转写</button>
+          <small id="asr-note"></small>
+        </div>
+      </form>
+    </section>
+    <section id="models" aria-labelledby="models-title">
+      <header>
+        <h2 id="models-title">本机模型</h2>
+        <button id="refresh" type="button" disabled>重新检查</button>
+      </header>
+      <p class="hint">模型放在对应目录或下一级子目录中。检查只读本机文件，首次使用时才加载模型。</p>
+      <details id="asr">
+        <summary>
+          <span>录音转写</span>
+          <span class="model-name"></span>
+          <span class="model-state"></span>
+        </summary>
+        <div class="model-info"></div>
+      </details>
+      <details id="tts">
+        <summary>
+          <span>语音合成</span>
+          <span class="model-name"></span>
+          <span class="model-state"></span>
+        </summary>
+        <div class="model-info"></div>
+      </details>
+    </section>
+  </main>
+  <dialog id="cloud-dialog" aria-labelledby="cloud-title" aria-describedby="cloud-note">
+    <h2 id="cloud-title"></h2>
+    <p id="cloud-destination"></p>
+    <p id="cloud-note"></p>
+    <p id="cloud-phrase"></p>
+    <p id="cloud-options" class="hint"></p>
+    <footer class="controls">
+      <button id="cloud-cancel" type="button" autofocus>取消</button>
+      <button id="cloud-confirm" type="button"></button>
+    </footer>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# 相对当前实例 plugin_files/voice/data。可用 HARNESS_VOICE_RESOURCES 指定外部根目录。
+resource_root = "resources"
+max_text_chars = 160
+max_delivery_chars = 40
+
+[reference]
+max_bytes = 8388608
+min_seconds = 3
+max_seconds = 30
+
+[audition]
+text = "你好，很高兴听到你的声音。我们待会儿见。"
+
+[asr]
+directory = "models/asr"
+model = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+threads = 4
+max_seconds = 60
+segment_seconds = 25
+timeout_seconds = 120
+
+[tts]
+python = "tools/cosyvoice3-env/Scripts/python.exe"
+source = "tools/cosyvoice3-source"
+directory = "models/tts"
+model = "Fun-CosyVoice3-0.5B-2512"
+threads = 4
+timeout_seconds = 180
+zipvoice_steps = 4
+qwen_python = "tools/qwen-tts-env/Scripts/python.exe"
+
+[cloud]
+timeout_seconds = 90
+max_response_bytes = 16777216
+max_audio_seconds = 120
+
+[legacy.kafuka]
+title = "卡芙卡"
+audio = "voices/reference/kafka-about-self-cn.wav"
+transcript = "嗯, 加入星核猎手前，由于工作的缘故，我很少见到一个人两次."
+
+[voices]

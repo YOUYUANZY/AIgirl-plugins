@@ -1,0 +1,84 @@
+预设插件的 MiniRacer、V8 与 ICU
+================================
+
+适用版本
+--------
+Windows x64 的 mini-racer 0.14.1
+https://pypi.org/project/mini-racer/0.14.1/
+https://github.com/bpcreech/PyMiniRacer/tree/v0.14.1
+
+发行文件为 mini_racer-0.14.1-py3-none-win_amd64.whl。
+MiniRacer 自身的许可位于组件内的
+workers/engine/dependencies/mini_racer-0.14.1.dist-info/licenses/LICENSE。
+
+上游构建脚本选择 V8 的 14.4 分支。这里的完整版本号来自随包引擎。
+https://github.com/bpcreech/PyMiniRacer/blob/v0.14.1/builder/v8_build.py#L27
+
+V8 14.4.258.23
+https://github.com/v8/v8/tree/14.4.258.23
+https://github.com/v8/v8/blob/14.4.258.23/DEPS#L282-L283
+
+该版本的 DEPS 指向 Chromium 的 ICU 修订
+a86a32e67b8d1384b33f8fa48c83a6079b86f8cd，基于 Unicode ICU 77.1。
+https://chromium.googlesource.com/chromium/deps/icu/+/a86a32e67b8d1384b33f8fa48c83a6079b86f8cd/README.chromium
+https://github.com/unicode-org/icu/blob/release-77-1/LICENSE
+
+随包文件校验值（SHA-256）
+------------------------
+9a63534671beffc351e025b8a53b4cfd95c172841b1b8b1cc99b40c9dc706b37  mini_racer.dll
+1cf67874b5a87a8363a86fb3f81e3cbbed54d389062dab8fb52308d5cf8c8612  icudtl.dat
+
+许可原文来源
+------------
+以下文件保留各上游的文本和署名。V8 的补充许可列明相关子组件的来源。
+
+ICU-LICENSE.txt
+https://chromium.googlesource.com/chromium/deps/icu/+/a86a32e67b8d1384b33f8fa48c83a6079b86f8cd/LICENSE
+
+V8-LICENSE.fdlibm.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/LICENSE.fdlibm
+
+V8-LICENSE.strongtalk.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/LICENSE.strongtalk
+
+V8-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/LICENSE
+
+V8-LICENSE.v8.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/LICENSE.v8
+
+V8-abseil-LICENSE.txt
+https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/dcfa08fa08bb8ee1f28a2e94d80e0ac1a7015013/LICENSE
+
+V8-dragonbox-LICENSE-Apache2-LLVM.txt
+https://chromium.googlesource.com/external/github.com/jk-jeon/dragonbox/+/6c7c925b571d54486b9ffae8d9d18a822801cbda/LICENSE-Apache2-LLVM
+
+V8-dragonbox-LICENSE-Boost.txt
+https://chromium.googlesource.com/external/github.com/jk-jeon/dragonbox/+/6c7c925b571d54486b9ffae8d9d18a822801cbda/LICENSE-Boost
+
+V8-fast_float-LICENSE-MIT.txt
+https://chromium.googlesource.com/external/github.com/fastfloat/fast_float/+/cb1d42aaa1e14b09e1452cfdef373d051b8c02a4/LICENSE-MIT
+
+V8-fp16-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/fp16/LICENSE
+
+V8-highway-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/highway/LICENSE
+
+V8-rapidhash-v8-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/rapidhash-v8/LICENSE
+
+V8-simdutf-LICENSE.txt
+https://chromium.googlesource.com/chromium/src/third_party/simdutf/+/880a4923a95e0b525f7bf72da82661cfffe46fb3/LICENSE
+
+V8-siphash-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/siphash/LICENSE
+
+V8-utf8-decoder-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/utf8-decoder/LICENSE
+
+V8-valgrind-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/valgrind/LICENSE
+
+V8-wasm-api-LICENSE.txt
+https://chromium.googlesource.com/v8/v8/+/refs/tags/14.4.258.23/third_party/wasm-api/LICENSE

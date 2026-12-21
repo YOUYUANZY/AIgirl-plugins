@@ -1,0 +1,158 @@
+AIgirl 语音插件 · 上游来源与构建记录
+=======================================
+
+Windows x64 / CPython 3.12
+
+一、Python 发行文件
+
+这里的 SHA-256 取自 PyPI 发布元数据，适用于原始 wheel 文件。
+语音插件只从这些发行包中收集运行所需的文件，生成的插件 ZIP 有独立的 SHA-256。
+
+av-18.1.0-cp311-abi3-win_amd64.whl
+ea1480b7a8d5405cb5f382b344731bf125fd2c1c6fae3964f6c48595628387ff
+https://pypi.org/project/av/18.1.0/#files
+
+sherpa_onnx-1.13.8-cp312-cp312-win_amd64.whl
+566e49ad3fb2aa8ceb723a52f9809aa6c2ee0a5eb3b0946c3fd2374af807a5c6
+https://pypi.org/project/sherpa-onnx/1.13.8/#files
+
+sherpa_onnx_core-1.13.8-py3-none-win_amd64.whl
+5579e80196d516e6dae23c8f629292ce3142ab8869925d32b94612fd86f93733
+https://pypi.org/project/sherpa-onnx-core/1.13.8/#files
+
+numpy-2.3.4-cp312-cp312-win_amd64.whl
+985f1e46358f06c2a09921e8921e2c98168ed4ae12ccd6e5e87a4f1857923f32
+https://pypi.org/project/numpy/2.3.4/#files
+
+二、关键动态库
+
+下列 SHA-256 对应当前发行组件中实际使用的 DLL，用于区分同版本的不同构建。
+
+onnxruntime.dll
+7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25
+
+avutil-60-cc1777f859dcfd98b8019bdf459e774e.dll
+ff4aae43357698825fa5392764d3b680e36c1846b75677bdbf313d8c141ece6d
+
+libx264-165-f3a909470ddc2d85ed21eda3d0fb7954.dll
+f3a909470ddc2d85ed21eda3d0fb795404382727c59efa502e3b71cb5ef1aebc
+
+libx265-efe48a158520a59ef99c0a0b3eb835ae.dll
+57b1a6cad779aa841985cbdc22539802dd0c15f5832f1783bf38e72e09929f60
+
+三、FFmpeg 构建及源文件
+
+PyAV 18.1.0 选择 pyav-ffmpeg 8.1.2-1。下面列出 PyAV 的选版记录，以及 pyav-ffmpeg
+升级至 8.1.2 时的源码清单、构建选项与补丁。该清单没有覆盖 Windows 工具链的全部运行库。
+完整构建还需核实实际使用的构建环境和 wheel 修复步骤。
+
+https://github.com/PyAV-Org/PyAV/blob/v18.1.0/scripts/ffmpeg-8.1.json
+https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/scripts/pkg.py
+https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/scripts/build-ffmpeg.py
+https://github.com/PyAV-Org/pyav-ffmpeg/blob/cf545d99347ea17cd00ac72f0a3c3cb137399eca/patches/ffmpeg.patch
+
+以下 SHA-256 来自上述 pyav-ffmpeg 源码清单，供核对下载的原始压缩包。
+
+ffmpeg  464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
+https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz
+
+x264  6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224
+https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2
+
+x265  40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210
+https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz
+
+dav1d  e099f53253f6c247580c554d53a13f1040638f2066edc3c740e4c2f15174ce22
+https://code.videolan.org/videolan/dav1d/-/archive/1.5.3/dav1d-1.5.3.tar.bz2
+
+libsvtav1  184162d3db3a4448882b17230413b4938ca252eef6b3c5e2f1236b2fcf497881
+https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.1.0/SVT-AV1-v4.1.0.tar.bz2
+
+vpx  7a479a3c66b9f5d5542a4c6a1b7d3768a983b1e5c14c60a9396edc9b649e015c
+https://github.com/webmproject/libvpx/archive/refs/tags/v1.16.0.tar.gz
+
+webp  93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136
+https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz
+
+libvpl  d60931937426130ddad9f1975c010543f0da99e67edb1c6070656b7947f633b6
+https://github.com/intel/libvpl/archive/refs/tags/v2.16.0.tar.gz
+
+lame  ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
+https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz
+
+opus  6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz
+
+opencore-amr  483eb4061088e2b34b358e47540b5d495a96cd468e361050fae615b1809dc4a1
+https://downloads.sourceforge.net/project/opencore-amr/opencore-amr/opencore-amr-0.1.6.tar.gz
+
+四、许可与通告原文
+
+ONNX-Runtime-LICENSE.txt
+https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE
+
+ONNX-Runtime-ThirdPartyNotices.txt
+https://github.com/microsoft/onnxruntime/blob/v1.28.2/ThirdPartyNotices.txt
+
+GPL-2.0.txt
+https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/COPYING.GPLv2
+
+GPL-3.0.txt
+https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/COPYING.GPLv3
+
+LGPL-2.1.txt
+https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/COPYING.LGPLv2.1
+
+LGPL-3.0.txt
+https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/COPYING.LGPLv3
+
+FFmpeg-LICENSE.txt
+https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/LICENSE.md
+
+x264-COPYING.txt
+https://github.com/mirror/x264/blob/b35605ac/COPYING
+
+x265-COPYING.txt
+https://github.com/Multicorewareinc/x265/blob/e444744/COPYING
+
+libvpx.txt
+https://github.com/webmproject/libvpx/blob/v1.16.0/LICENSE
+
+libvpx-PATENTS.txt
+https://github.com/webmproject/libvpx/blob/v1.16.0/PATENTS
+
+Opus.txt
+https://github.com/xiph/opus/blob/v1.6.1/COPYING
+
+zlib.txt
+https://github.com/madler/zlib/blob/v1.3.2/LICENSE
+
+dav1d.txt
+https://github.com/videolan/dav1d/blob/1.5.3/COPYING
+
+libvpl.txt
+https://github.com/intel/libvpl/blob/v2.16.0/LICENSE
+
+GCC-runtime-exception.txt
+https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.1.0/COPYING.RUNTIME
+
+winpthreads.txt
+https://github.com/mingw-w64/mingw-w64/blob/master/mingw-w64-libraries/winpthreads/COPYING
+
+libwebp.txt
+https://github.com/webmproject/libwebp/blob/v1.6.0/COPYING
+
+libwebp-PATENTS.txt
+https://github.com/webmproject/libwebp/blob/v1.6.0/PATENTS
+
+SVT-AV1.txt
+https://github.com/AOMediaCodec/SVT-AV1/blob/v4.1.0/LICENSE.md
+
+SVT-PATENTS.txt
+https://github.com/AOMediaCodec/SVT-AV1/blob/v4.1.0/PATENTS.md
+
+LAME-COPYING.txt
+https://github.com/lameproject/lame/blob/master/COPYING
+
+opencore-amr.txt
+https://github.com/BelledonneCommunications/opencore-amr/blob/master/LICENSE

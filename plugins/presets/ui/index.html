@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预设</title>
+  <link rel="stylesheet" href="/native/ui/theme.css">
+  <script src="/native/ui/theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="insert.js" defer></script>
+  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="/native/ui/expand-field.css">
+  <script defer src="/native/ui/expand-field.js"></script>
+</head>
+<body>
+  <main>
+    <header class="bar">
+      <label>共享预设<select id="presets"></select></label>
+      <div class="actions">
+        <button id="new" type="button">新建</button>
+        <button id="new-st" type="button">新建 ST 布局</button>
+        <button id="duplicate" type="button">复制</button>
+        <label class="file-button">导入 JSON<input id="import" type="file" accept=".json,application/json"></label>
+        <button id="export" type="button">导出 JSON</button>
+        <button id="export-st" type="button" hidden>导出 ST</button>
+      </div>
+    </header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="editor" hidden aria-labelledby="editor-title">
+      <div class="bar heading">
+        <div><h1 id="editor-title">编辑预设</h1><p id="references" class="muted"></p></div>
+        <div class="actions">
+          <button id="save" class="primary" type="button">保存预设</button>
+          <button id="apply" type="button">应用到当前伴侣</button>
+          <button id="discard" type="button" hidden>放弃修改</button>
+          <button id="delete" class="danger" type="button">删除…</button>
+        </div>
+      </div>
+      <p id="active" class="muted"></p>
+      <form id="fields">
+        <div class="preset-fields">
+          <label>预设名称<input id="name" required></label>
+          <label>即时回复发送方式<select id="reply-delivery"><option value="auto">允许正文直接发送</option><option value="tools">通过工具发送</option></select></label>
+          <label>总上下文上限（Token）<input id="window-limit" type="number" step="1" min="1" placeholder="跟随所选模型的最大窗口"></label>
+        </div>
+        <div class="bar heading">
+          <h2>输入编排</h2>
+          <div class="actions">
+            <select id="block-choice" aria-label="条目类型"></select>
+            <button id="add-block" type="button">添加条目</button>
+          </div>
+        </div>
+        <ol id="blocks"></ol>
+        <div id="st-layout" hidden></div>
+        <details id="st-settings" hidden>
+          <summary>ST 编排设置与正则</summary>
+        <div class="field-caption"><label for="st-completion">聊天补全设置</label><expand-field for="st-completion" label="聊天补全设置"></expand-field></div>
+        <textarea id="st-completion" rows="8" spellcheck="false"></textarea>
+        <div class="field-caption"><label for="st-regex">发送正则</label><expand-field for="st-regex" label="发送正则"></expand-field></div>
+        <textarea id="st-regex" rows="5" spellcheck="false"></textarea>
+        </details>
+        <details>
+          <summary>变量默认值</summary>
+        <div class="field-caption"><label for="variable-defaults">local 和 global</label><expand-field for="variable-defaults" label="变量默认值"></expand-field></div>
+        <textarea id="variable-defaults" rows="4" spellcheck="false"></textarea>
+        </details>
+        <details>
+          <summary>生成参数</summary>
+          <div id="generation" class="generation"></div>
+          <p id="model-limits" class="muted"></p>
+        </details>
+      </form>
+      <details>
+        <summary>当前变量</summary>
+        <button id="read-variables" type="button">读取当前伴侣与全局变量</button>
+        <div class="field-caption"><label for="current-variables">local 和 global</label><expand-field for="current-variables" label="当前变量"></expand-field></div>
+        <textarea id="current-variables" rows="4" spellcheck="false" disabled></textarea>
+        <button id="save-variables" type="button" disabled>保存变量</button>
+      </details>
+      <section class="preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">请求预览</h2>
+        <div class="field-caption"><label for="sample">样例消息</label><expand-field for="sample" label="样例消息"></expand-field></div>
+        <textarea id="sample" rows="2"></textarea>
+        <button id="preview" type="button">预览请求</button>
+        <p id="preview-status" class="muted" role="status"></p>
+        <ol id="preview-list"></ol>
+      </section>
+    </section>
+  </main>
+  <dialog id="insert-dialog" aria-labelledby="insert-title">
+    <h2 id="insert-title">插入</h2>
+    <input id="insert-search" type="search" aria-label="查找可用内容" placeholder="搜索名称、字段或函数" autofocus>
+    <select id="insert-results" size="8" aria-label="可用内容"></select>
+    <p id="insert-source" class="muted"></p>
+    <code id="insert-example"></code>
+    <pre id="insert-value" role="status"></pre>
+    <div id="insert-dependency" class="actions"></div>
+    <footer class="actions">
+      <button type="button" id="insert-close">关闭</button>
+      <button type="button" id="insert-inspect">看取值</button>
+      <button type="button" id="insert-apply" class="primary">插入</button>
+    </footer>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+    <footer class="actions">
+      <button id="cancel" type="button" autofocus>取消</button>
+      <button id="continue" class="danger" type="button">继续</button>
+    </footer>
+  </dialog>
+</body>
+</html>

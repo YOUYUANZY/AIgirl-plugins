@@ -1,0 +1,21 @@
+<%
+const minimumMinutes = 10;
+const seen = new Set();
+for (const place of placements) {
+  for (const ref of place.source_refs) {
+    if (!ref.startsWith("history:") || seen.has(ref)) continue;
+    seen.add(ref);
+    const message = step.sources[ref];
+    const elapsed = (Date.parse(message?.created_at) - Date.parse(message?.previous_at)) / 60000;
+    if (!(elapsed >= minimumMinutes)) continue;
+    const time = new Date(message.created_at);
+    const pad = value => String(value).padStart(2, "0");
+    const stamp = time.getFullYear() + "-" + pad(time.getMonth() + 1) + "-" + pad(time.getDate()) +
+      " " + pad(time.getHours()) + ":" + pad(time.getMinutes());
+    const gap = elapsed >= 1440 ? Math.floor(elapsed / 1440) + " 天" :
+      elapsed >= 60 ? Math.floor(elapsed / 60) + " 小时" : Math.floor(elapsed) + " 分钟";
+    annotate(place.id, "before", stamp + "，距上一条消息约 " + gap + "。");
+    break;
+  }
+}
+%>

@@ -1,0 +1,34 @@
+{
+  "id": "voice",
+  "title": "语音",
+  "version": "1.5.2",
+  "host_api": 1,
+  "requires": [
+    "context_window",
+    "transcription",
+    "tool",
+    "tool_definitions",
+    "interactive_reply",
+    "media",
+    "usage",
+    "event",
+    "private_data",
+    "plugin_paths",
+    "command",
+    "page",
+    "page_data",
+    "python_worker"
+  ],
+  "backend": "plugin.py",
+  "frontend": "ui/index.html",
+  "python_workers": {
+    "audio": {
+      "target": "cp312-win_amd64",
+      "imports": [
+        "av",
+        "numpy",
+        "sherpa_onnx"
+      ]
+    }
+  }
+}
