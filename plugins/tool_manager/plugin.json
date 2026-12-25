@@ -1,8 +1,12 @@
 {
   "id": "tool_manager",
   "title": "工具管理",
-  "version": "1.0.4",
-  "host_api": 1,
+  "version": "1.0.6",
+  "help": {
+    "description": "设置工具权限，查看哪些能用。",
+    "usage": "先选全局或当前伴侣，调整工具的使用权限。点「预览变更」核对影响，再保存。"
+  },
+  "host_api": 2,
   "requires": ["page", "tool_catalog", "tool_config"],
   "frontend": "ui/index.html"
 }

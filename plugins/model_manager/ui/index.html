@@ -21,8 +21,12 @@
       <button id="reload" type="button">刷新</button>
     </div>
     <p id="notice" role="status" aria-live="polite"></p>
+    <div id="first-connection" hidden>
+      <div><strong>第一次连接模型</strong><p class="muted">侧栏 → 设置 → 默认模型，填写 API Key 后可在这里分配用途。</p></div>
+      <button type="button" id="advanced">用环境变量添加连接</button>
+    </div>
     <section id="uses" aria-labelledby="uses-title">
-      <h1 id="uses-title">为用途选择模型</h1>
+      <div class="section-heading"><h1 id="uses-title">为用途选择模型</h1><span class="muted">全局设置 · 分项保存</span></div>
       <div id="use-list" class="rows"></div>
       <section aria-labelledby="companion-models-title">
         <h2 id="companion-models-title">主伴侣可选模型</h2>
@@ -83,8 +87,9 @@
     <label>密钥环境变量名<input name="api_key_env" pattern="[A-Za-z_][A-Za-z0-9_]{0,127}" maxlength="128" required></label>
     <p class="muted hint">密钥值由宿主从运行目录的 .env 或进程环境读取。</p>
     <label>请求超时（秒）<input name="timeout_seconds" type="number" step="1" min="1" required></label>
-    <label>接口协议<select name="reasoning_protocol">
+    <label>接口协议<select name="reasoning_protocol" required>
       <option value="auto">自动识别官方连接</option><option value="compatible">通用 OpenAI 兼容</option>
+      <option value="openai_responses">OpenAI · Responses</option>
       <option value="openai">OpenAI · Chat Completions</option>
       <option value="anthropic">Claude · Messages</option>
       <option value="gemini">Gemini · generateContent</option>
@@ -94,7 +99,8 @@
       <option value="kimi">Kimi · Moonshot</option>
       <option value="deepseek">DeepSeek 直连</option><option value="openrouter">OpenRouter</option>
     </select></label>
-    <p class="muted hint">中转地址请按实际接口选择。Claude 根地址通常到 /v1，Gemini 原生到 /v1beta，兼容到 /v1beta/openai。</p>
+    <p class="muted hint">自动模式下，OpenAI 官方地址的适用型号优先用 Responses。手动选择对这条连接的所有模型生效，中转服务请按实际接口选择。</p>
+    <p class="muted hint">Claude 根地址通常到 /v1，Gemini 原生到 /v1beta，兼容到 /v1beta/openai。</p>
   </template>
   <template id="model-fields">
     <label>显示名称<input name="name" maxlength="240" required></label>

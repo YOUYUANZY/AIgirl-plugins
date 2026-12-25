@@ -128,7 +128,7 @@ class Vault:
         self.sid = ctx.session_id
         if not self.sid or not re.fullmatch(r"[a-zA-Z0-9_-]+", self.sid):
             raise PluginError("memory_path", "无效的伴侣标识", 422)
-        self.base = ctx.paths.data_dir.resolve()
+        self.base = ctx.storage.data_dir.resolve()
 
     @property
     def control(self):

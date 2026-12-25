@@ -1,19 +1,24 @@
 {
   "id": "voice",
   "title": "语音",
-  "version": "1.5.3",
-  "host_api": 1,
+  "version": "1.7.0",
+  "help": {
+    "description": "聊天点麦克风转文字，在这里设置伴侣发语音。",
+    "usage": "转写和合成分开设置。转写填入聊天草稿，合成可以先试听再应用。云端服务可能收费，使用前核对接收方与授权。",
+    "example": "想说一句「我回来啦」，用聊天麦克风转写，核对文字后再发送。"
+  },
+  "host_api": 2,
   "requires": [
     "context_window",
     "transcription",
     "tool",
     "tool_definitions",
     "interactive_reply",
+    "event_turn",
     "media",
     "usage",
     "event",
-    "private_data",
-    "plugin_paths",
+    "plugin_storage",
     "command",
     "page",
     "page_data",

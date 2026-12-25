@@ -1,0 +1,11 @@
+# 一次普通聊天后，首次考虑联系的范围，单位为分钟。
+initial_min = 12
+initial_max = 18
+# 主动回合结束后，念起策略的时间范围，单位为分钟。
+wake_min = 15
+wake_max = 60
+# 未指定结束时间的约定、日常安排各自的宽限期。
+appointment_minutes = 30
+daily_minutes = 15
+recheck_seconds = 30
+recent_results = 8

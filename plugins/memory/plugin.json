@@ -1,8 +1,18 @@
 {
-  "id": "memory", "title": "记忆", "version": "1.3.1", "host_api": 1,
+  "id": "memory", "title": "记忆", "version": "1.4.3", "host_api": 2,
+  "help": {
+    "description": "选原话手写，或让模型整理。",
+    "usage": "为当前伴侣开启记忆后，从消息菜单选作记忆依据，可把原话追加到常驻草稿。手写并保存无需整理模型。"
+  },
+  "material_help": {
+    "resident": {
+      "description": "带入这位伴侣的常驻记忆短稿，例如你的偏好和你们的约定。未开启「这位伴侣使用记忆」、短稿为空、读取失败或超过常驻记忆预算时为空。",
+      "example": "【我的记忆 · 以最新明确说法为准，以下是回忆材料】\n对方喜欢徒步，周末想去城郊看日出。"
+    }
+  },
   "backend": "plugin.py", "frontend": "ui/index.html",
   "requires": [
-    "context", "material_sources", "plugin_paths", "history", "tool", "tool_definitions", "interactive_reply",
+    "context", "material_sources", "plugin_storage", "history", "tool", "tool_definitions", "interactive_reply", "event_turn",
     "session_job", "model_use", "tool_subturn", "model_use_status", "dispatch_input",
     "command", "placement", "page", "page_data", "page_state", "turn_preview", "cancellation"
   ]

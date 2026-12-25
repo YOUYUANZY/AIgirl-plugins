@@ -7,14 +7,14 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, TypeAdapter
 
 
-DESCRIPTION = "记不清和对方聊过的细节时，用关键词或本地日期范围翻查本会话原话。结果含命中及前后文。"
+DESCRIPTION = "核对本会话原话时，按关键词或本地日期范围查找，返回命中及前后文。"
 
 
 class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     keyword: str | None = Field(None, min_length=1, max_length=200)
-    start_date: date | None = Field(None, description="起始日期，含当日")
-    end_date: date | None = Field(None, description="结束日期，含当日")
+    start_date: date | None = Field(None, description="起始日（含）")
+    end_date: date | None = Field(None, description="结束日（含）")
 
 
 def activate(registry):
@@ -44,5 +44,5 @@ def activate(registry):
         return StructuredTool.from_function(search, name="search", description=DESCRIPTION, args_schema=Query,
                                             handle_validation_error=True)
 
-    registry.tool("search", factory, description=DESCRIPTION, args_schema=Query, interactive=True,
+    registry.tool("search", factory, description=DESCRIPTION, args_schema=Query, interactive=True, event=True,
                   produces_media=False, title="查聊天记录", definition_mode="declared")

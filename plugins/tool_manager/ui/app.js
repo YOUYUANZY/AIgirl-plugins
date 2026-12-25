@@ -18,10 +18,13 @@ function request(action, fields = {}) {
     parent.postMessage({type:"harness:tool-config", request_id, action, ...target(), ...fields}, "*");
   });
 }
-function report(text = "") { $("notice").textContent = text; }
+function report(text = "", problem = false) {
+  $("notice").textContent = text;
+  $("notice").classList.toggle("blocked", problem);
+}
 function guard(action) {
   return async () => {
-    try { await action(); } catch (error) { report(error.message); }
+    try { await action(); } catch (error) { report(error.message, true); }
   };
 }
 function own(row) { return row.overrides[scope] ?? {}; }
@@ -30,6 +33,7 @@ function stash() {
   return request("draft-set", {draft:changes().length ? draft : null});
 }
 function edit(row, key, value) {
+  if (!stale) report();
   const change = draft.edits[row.name] ??= {tool:row.name, set:{}, clear:[]};
   delete change.set[key];
   change.clear = change.clear.filter(k => k !== key);
@@ -39,7 +43,7 @@ function edit(row, key, value) {
   draft.operation = crypto.randomUUID();
   projection = null;
   generation++;
-  void stash().catch(e => report(e.message));
+  void stash().catch(e => report(e.message, true));
   footer();
 }
 function valueAt(row, key) {
@@ -57,13 +61,26 @@ function footer() {
   const n = changes().length;
   $("actions").hidden = !n;
   const invalid = changes().some(c => Object.values(c.set).some(v => typeof v === "string" && !v.trim()));
-  $("changes").textContent = invalid ? "请填写说明或恢复继承" : scopeTitle(scope) + " · " + n + " 项草稿";
+  $("changes").textContent = invalid ? "请填写说明或恢复继承" : scopeTitle(scope) + " · " + n + " 项未保存";
   $("save").textContent = "保存 " + n + " 项";
   $("save").disabled = saving || stale || invalid;
   $("preview").disabled = saving || invalid;
   $("preview").textContent = stale ? "重新比对" : "预览变更";
 }
 function displayRow(row) { return projection?.tools.find(t => t.name === row.name) ?? row; }
+function availability(row) {
+  if (!row.available) return row.reason || "暂不可用";
+  return row.definition_mode === "factory" ? "执行时确认" : "可用";
+}
+function statusLine(row) {
+  const current = availability(row);
+  const next = projection && availability(displayRow(row));
+  if (next && current !== next) {
+    const after = displayRow(row).code === "disabled" ? "关闭" : next;
+    return current + " → 保存后" + after;
+  }
+  return draft.edits[row.name] ? "当前 " + current + " · 未保存" : current;
+}
 function provider(row) {
   if (row.owner === "host") return "宿主";
   const p = catalog.providers.find(p => p.id === row.owner);
@@ -80,8 +97,10 @@ function drawRows() {
     const item = node("div",null,"tool-row" + (row.name === selected ? " selected" : ""));
     const pick = node("button",null,"pick");
     pick.setAttribute("aria-pressed",String(row.name === selected));
-    const note = draft.edits[row.name] && !projection ? "有草稿" : current.reason || "可用";
-    pick.append(node("strong",row.title),node("small",provider(row) + " · " + note));
+    const source = provider(row);
+    const note = node("small", source === row.title ? statusLine(row) : source + " · " + statusLine(row));
+    note.classList.toggle("blocked", !current.available || !!draft.edits[row.name]);
+    pick.append(node("strong",row.title),note);
     pick.onclick = () => { selected=row.name; $("app").dataset.detail="true"; render();
       if (matchMedia("(max-width:720px)").matches) $("back").focus(); };
     item.append(pick);
@@ -89,7 +108,8 @@ function drawRows() {
       const select = node("select",null,"mode");
       select.setAttribute("aria-label",row.title + "的开关");
       const inherited = scope === "session" ? row.overrides.global?.enabled ?? true : true;
-      for (const [label,value] of [["继承 · " + (inherited ? "开" : "关"),"inherit"],["开启","on"],["关闭","off"]]) select.add(new Option(label,value));
+      const from = scope === "session" ? "跟随全局" : "跟随提供方";
+      for (const [label,value] of [[from + (inherited ? " · 开" : " · 关"),"inherit"],["允许","on"],["关闭","off"]]) select.add(new Option(label,value));
       select.value = mode.source !== scope ? "inherit" : mode.value ? "on" : "off";
       select.onchange = guard(async () => {
         edit(row,"enabled",select.value === "inherit" ? undefined : select.value === "on");
@@ -116,7 +136,7 @@ function fieldEditor(row, key, title) {
     source.textContent="来源 · " + scopeTitle(from) + (other ? "　此伴侣使用单独设置" : "");
     reset.disabled=from !== scope;
   }
-  input.oninput=() => { edit(row,key,input.value); updateSource(); drawRows(); updateSchema(row); };
+  input.oninput=() => { edit(row,key,input.value); updateSource(); drawRows(); updateSchema(row); updateStatus(row); };
   reset.onclick=() => { edit(row,key,undefined); render(); };
   updateSource();
   const expand = node("expand-field");
@@ -133,17 +153,24 @@ function updateSchema(row) {
   $("schema").textContent = changes().length && !projection ? "点击「预览变更」查看草稿声明" :
     current.available ? JSON.stringify(current.wire,null,2) : current.reason;
 }
+function updateStatus(row) {
+  const meta = catalog.providers.find(p => p.id === row.owner);
+  const context = session ? $("session").textContent : "全局目录";
+  const status = $("availability");
+  status.classList.toggle("blocked", !displayRow(row).available || !!draft.edits[row.name]);
+  status.textContent = [context, statusLine(row), row.upstream_changed?.length ? "提供方定义已更新" : "",
+    meta?.running_version ? "运行版本 " + meta.running_version : ""].filter(Boolean).join(" · ");
+}
 function render() {
+  $("availability-context").textContent = (session ? $("session").textContent : "未选伴侣") + " · " +
+    $("delivery").selectedOptions[0].textContent + ($("delivery").value ? "试算" : "");
   drawRows();
   const row = catalog.tools.find(t => t.name === selected);
   $("editor").hidden = !row;
   footer();
   if (!row) return;
   $("title").textContent=row.title; $("name").textContent=row.name; $("owner").textContent=provider(row);
-  const current = displayRow(row), meta = catalog.providers.find(p => p.id === row.owner);
-  $("availability").textContent=[session ? $("session").textContent : "全局目录", current.reason || "可用",
-    row.definition_mode === "factory" ? "登记值，执行时确认" : "", row.upstream_changed?.length ? "提供方定义已更新" : "",
-    meta?.running_version ? "运行版本 " + meta.running_version : ""].filter(Boolean).join(" · ");
+  updateStatus(row);
   const fields = $("fields");
   const expanded = fields.querySelector("details")?.open;
   fields.replaceChildren();
@@ -183,7 +210,7 @@ async function load(message = "") {
     if (!data.tools.some(t => t.name === selected)) selected=data.tools[0]?.name;
     for (const key of ["global","session"]) $(key).setAttribute("aria-pressed",String(scope === key));
     $("session").disabled=!session;
-    report(stale ? "设置已更新，草稿已保留。请重新比对。" : message);
+    report(stale ? "设置已更新，草稿已保留。请重新比对。" : message, stale);
     render();
   } finally { if (run === generation) $("app").inert=false; }
 }
@@ -201,7 +228,7 @@ async function project(open) {
   }
   if (run !== generation) return;
   projection=result.after;
-  if (stale && open) { draft.base=base; draft.operation=crypto.randomUUID(); stale=false; await stash(); }
+  if (stale && open) { draft.base=base; draft.operation=crypto.randomUUID(); stale=false; await stash(); report(); }
   render();
   if (!open) return;
   const out=$("difference"); out.replaceChildren();
@@ -209,11 +236,12 @@ async function project(open) {
     const prior=result.before.tools.find(t => t.name===item.name);
     if (!result.changed.includes(item.name) && prior?.code===item.code && prior?.reason===item.reason) continue;
     const row=node("div",null,"change");
-    row.append(node("strong",item.title),node("p",(result.changed.includes(item.name) ? "直接修改" : "依赖变化")+" · "+(prior?.reason||"可用")+" → "+(item.reason||"可用")));
+    row.append(node("strong",item.title),node("p",(result.changed.includes(item.name) ? "直接修改" : "依赖变化")+" · "+(prior ? availability(prior) : "未登记")+" → "+availability(item)));
     const edit=draft.edits[item.name];
     for (const key of [...Object.keys(edit?.set??{}),...(edit?.clear??[])]) {
-      const old=prior?.overrides[scope]?.[key] ?? "继承";
-      row.append(node("p",key+" · "+old+" → "+(item.overrides[scope]?.[key]??"继承"),"muted"));
+      const label = key === "enabled" ? "使用权限" : key === "description" ? "工具描述" : key;
+      const show = value => value == null ? "继承" : key !== "enabled" ? value : value ? "允许" : "关闭";
+      row.append(node("p",label+" · "+show(prior?.overrides[scope]?.[key])+" → "+show(item.overrides[scope]?.[key]),"muted"));
     }
     out.append(row);
   }

@@ -1,8 +1,12 @@
 {
   "id": "usage",
   "title": "费用",
-  "version": "1.0.3",
-  "host_api": 1,
+  "version": "1.0.5",
+  "help": {
+    "description": "按伴侣和模型查账，核对每次调用的费用。",
+    "usage": "展开「详情」核对金额来源。有对应回复时，点「定位回复」回到聊天。"
+  },
+  "host_api": 2,
   "requires": ["page", "operation_read"],
   "frontend": "ui/index.html"
 }

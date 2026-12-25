@@ -1,8 +1,12 @@
 {
   "id": "model_manager",
   "title": "模型管理",
-  "version": "1.4.0",
-  "host_api": 1,
+  "version": "1.5.1",
+  "help": {
+    "description": "为默认聊天和各项插件用途分别选择模型。",
+    "usage": "首次连接请在「设置 → 默认模型」填入 API Key。回到「用途」，每一行都可以单独保存。"
+  },
+  "host_api": 2,
   "requires": ["page", "model_config", "model_connection_catalog"],
   "frontend": "ui/index.html"
 }

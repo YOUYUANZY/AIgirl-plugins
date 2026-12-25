@@ -1,50 +1,22 @@
-# Run logs
+# Operation logs
 
 [简体中文](../../../plugins/logs/README.md)
 
-Open **Plugins → Run logs (插件 → 运行日志)** in the sidebar to follow an operation from the first model call to the moment a message appeared on screen.
+If you sent a message and saw no reply, choose **查看日志** next to the error when available. You can also open **插件 → 运行日志**, paste an operation ID from **费用** and press Enter.
 
-If sending a message or installing a plugin fails, look for **View logs (查看日志)** beside the result. You can also copy an operation ID from [Costs](usage.md), paste it into the log page, and click **Find (查找)** or press Enter.
+The list starts with the last seven local calendar days for all companions. Open **筛选** to narrow it by companion, status or date. **定位回复** appears when there is an accessible assistant message and jumps to the last one for this operation.
 
-## Find an operation
+## Trace a reply
 
-The list groups operations by date and starts with the last seven calendar days for all companions. Expand **Filters (筛选)** to choose a companion, status, and date range. To focus on one conversation, select a companion in the host sidebar and switch the filter to the current companion. The host applies the status and date filters before querying records.
+1. **Check the result.** The details distinguish the model response, message publication, HTTP response and desktop display receipt. For a closer look, filter the timeline by stage, severity or tag and expand an event.
+2. **Check what the model received.** Expand a call under **模型调用**, then **输入消息**. Previous messages are grouped under **背景聊天**. Expand a group or select **查看全部原文**. For a missing image, compare candidate and attached counts and read the reason. If the model lacks a per-image token bound, enter it in its image input settings.
+3. **Compare output with delivery.** Check the model output, tool requests, results and number of published messages. Text labeled **工具调用附带文字 · 仅日志可见** stays in the log. If you interrupted a series of messages, only those already sent appear in chat.
+4. **Read usage.** The details distinguish known, partially known and unknown costs. A missing token count is shown as unknown. An explicit zero appears as 0.
 
-An operation’s details show what the model returned, what the host published, the HTTP response, and what the desktop confirmed it displayed. The page distinguishes known costs, zero cost, unknown amounts, and partially known totals.
+When a provider supplies a reasoning summary, it appears under that call. If it also supplies text, click **查看服务商思考原文**. Some responses include only encrypted state or a reasoning token count. Expand long messages, tool results or event details separately and press Esc to return.
 
-Filter the timeline by stage, severity, or tag. Each assistant message shows the first time the desktop acknowledged displaying it. Expand individual events to inspect their fields. Input and output events link directly to their model call when available. Otherwise the event details show the saved text. Older calls use the stored model, tool, and step records.
+## Share a diagnostic summary
 
-## Inspect a model step
+Expand **操作编号与排障摘要**, preview the summary and click **复制排障摘要**. It uses selected fields such as the operation ID, status, counts and error codes. **Detailed logs can include chat text, tool results and reasoning content returned by the provider.** Review screenshots and copied details for private information before sharing.
 
-Open an operation and expand a call under **Model calls (模型调用)**. For interactive replies, the page shows the number of tool requests and publication records in that step.
-
-- **Input messages (输入消息)** initially shows this turn’s messages and tool steps. Earlier chat stays in place, collapsed under **Background chat · N items (背景聊天 · N 项)**. Expand a section or click **View all original text (查看全部原文)**. For older records without source labels, you first see the last item and, if it is a tool result, its matching request.
-- **Images** lists the candidate count, the number actually attached, and reasons for skipping images. If the per-image token bound is missing, enter it in the model’s image input settings.
-- **Reasoning** shows the provider’s summary when available. Click **View original provider reasoning (查看服务商思考原文)** for the full text. If the provider returned only encrypted state, only a reasoning token count, or no output, the page explains what it received. Missing usage is shown as unknown. A reported zero appears as `0`.
-- **Tool execution** shows which tool the model requested, whether it ran successfully, and a result summary or error code. Compare these with the reasoning level, finish reason, and the host’s decision to continue or stop.
-
-When the main model returns both text and tool requests, **Model output (模型输出)** labels the text **Text accompanying a tool call · log only (工具调用附带文字 · 仅日志可见)**. For a sequence of messages, compare what the model intended to send with the number actually published in the tool record. If a new message interrupted the sequence, you can see how far it got. Only published text appears in chat.
-
-See [Individual model calls](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/api/operations.md#individual-model-calls) and [Tool execution](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/api/operations.md#tool-execution) for the underlying records.
-
-## Read and share diagnostics
-
-Open long messages, tool results, reasoning text, or event details in a larger view. You can also expand the troubleshooting summary, select text, and copy it. Press Esc to return to the record.
-
-The host saves reasoning alongside the model’s output in local logs, with the same access and retention rules as the original text. Preview the troubleshooting summary before copying. It uses a fixed set of fields such as operation ID, status, counts, and error codes.
-
-Viewing, filtering, refreshing, expanding, and copying make no model calls. Copy writes to the local clipboard. The host’s basic operation records remain available after the plugin is disabled or removed.
-
-## Install and package
-
-The list, selected record, and expanded text follow **Settings → Appearance (设置 → 外观)**. Update the host and plugin together. For an installed copy of AIgirl, update the host first, then build the ZIP from the project root, install it under **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)**, and restart the app.
-
-```powershell
-$packageDir = New-Item -ItemType Directory -Force runtime/plugin-packages
-Push-Location plugins/logs
-try {
-    python -m zipfile -c (Join-Path $packageDir.FullName 'logs-1.3.4.zip') plugin.json ui
-} finally {
-    Pop-Location
-}
-```
+AIgirl stores these records locally. Basic operation records stay available after you disable or uninstall this plugin.

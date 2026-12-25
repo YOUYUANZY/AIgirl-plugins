@@ -21,9 +21,10 @@ from .resources import ModelDirectory
 from .synthesis import CosyVoice, QwenTTS
 
 
-def check_cancelled(context):
-    if context.cancel_requested:
-        raise PluginError("operation_cancelled", "操作已停止", 409)
+def decode_selection(value):
+    if isinstance(value, str):
+        return {"model": "auto", "voice": value, "options": {}}
+    return value
 
 
 class VoicePlugin:
@@ -81,7 +82,7 @@ class VoicePlugin:
         # 插件注册时没有实例路径，首次收到宿主上下文时才能绑定私有资源。
         with self.init_lock:
             if self.library is None:
-                self._bind(context.paths.data_dir / self.config["resource_root"])
+                self._bind(context.storage.data_dir / self.config["resource_root"])
 
     def close(self):
         if self.library is not None:
@@ -89,10 +90,7 @@ class VoicePlugin:
                 worker.close()
 
     def selection(self, context):
-        value = context.get(f"voice:{context.session_id}") if context.session_id else None
-        if isinstance(value, str):
-            return {"model": "auto", "voice": value, "options": {}}
-        return value
+        return decode_selection(context.storage.get(f"voice:{context.session_id}")) if context.session_id else None
 
     def _speech_workers(self):
         return {"cosyvoice": self.tts, "qwen": self.qwen}
@@ -122,10 +120,8 @@ class VoicePlugin:
         candidates = {kind: self.models(kind) for kind in ("asr", "tts")}
         asr = self.asr.models.automatic("asr", candidates["asr"])
         tts = self.tts.models.automatic("tts", candidates["tts"], self.tts.requirements)
-        choice = self.selection(context)
         sample = self.last_audition
         catalog = {}
-        recognition = context.get("recognition") or {"model": "auto", "options": {}}
         models = {"asr": asr.page(), "tts": tts.page()}
         for kind, auto in (("asr", asr), ("tts", tts)):
             local = candidates[kind]
@@ -133,18 +129,27 @@ class VoicePlugin:
                          "title": "本机自动" if kind == "asr" else "CosyVoice 3 自动",
                          "issue": auto.issue, "fields": [], "reference": kind == "tts"}
             catalog[kind] = [automatic, *(local_profile(m, self.config) for m in local), *cloud.catalog(kind)]
-            active = recognition if kind == "asr" else choice
+            models[kind]["candidates"] = [m.path.name for m in local if not m.meta.get("incomplete")]
+
+        storage = context.storage
+        cloud_keys = [row["id"] for row in catalog["asr"] if row["id"].startswith("cloud:")]
+        keys = ["recognition", *cloud_keys]
+        voice_key = f"voice:{context.session_id}" if context.session_id else None
+        if voice_key:
+            keys.append(voice_key)
+        settings = storage.get_many(keys)
+        choice = decode_selection(settings[voice_key]) if voice_key else None
+        recognition = settings["recognition"] or {"model": "auto", "options": {}}
+        cloud_asr = {key: settings[key] or {} for key in cloud_keys}
+        for kind, active in (("asr", recognition), ("tts", choice)):
             if active and active["model"] != "auto" and not active["model"].startswith("cloud:"):
-                match = next((m for m in local if m.id == active["model"]), None)
+                match = next((m for m in candidates[kind] if m.id == active["model"]), None)
                 models[kind].update(selected=match.path.name if match else None,
                                     path=str(match.path) if match else None,
                                     issue=match.issue if match else {"code": "voice_model_missing",
                                                                     "reason": "已选模型不存在，请重新检查"})
-            models[kind]["candidates"] = [m.path.name for m in local if not m.meta.get("incomplete")]
-        cloud_asr = {row["id"]: context.get(row["id"]) or {} for row in catalog["asr"]
-                     if row["id"].startswith("cloud:")}
         return {"selected": choice["voice"] if choice else None,
-                "voices": self.library.choices(context.paths.data_dir), "synthesis_issue": tts.issue,
+                "voices": self.library.choices(storage.data_dir), "synthesis_issue": tts.issue,
                 "models": models, "catalog": catalog, "recognition": recognition, "cloud_recognition": cloud_asr,
                 "synthesis": {k: v for k, v in choice.items() if k != "revision"} if choice else None,
                 "reference": {**self.reference, "formats": list(FORMATS)}, "max_text_chars": self.max_text,
@@ -158,9 +163,9 @@ class VoicePlugin:
         options = validate_options(fields, arguments.get("options", {}))
         if identifier.startswith("cloud:"):
             cloud.validate_options(identifier.split(":", 1)[1], "asr", options)
-            context.set(identifier, options)
+            context.storage.set(identifier, options)
         else:
-            context.set("recognition", {"model": identifier, "options": options})
+            context.storage.set("recognition", {"model": identifier, "options": options})
         return {"model": identifier}
 
     def read_sample(self, context, key):
@@ -170,7 +175,7 @@ class VoicePlugin:
         raise PluginError("audition_missing", "试听已被替换或已过期", 404)
 
     def require_voice(self, context, name):
-        voice = self.library.find(context.paths.data_dir, name)
+        voice = self.library.find(context.storage.data_dir, name)
         if voice is None:
             raise PluginError("voice_missing", "音色不存在，请重新选择", 404)
         if not voice.audio.is_file():
@@ -211,8 +216,8 @@ class VoicePlugin:
         if name is not None or arguments.get("model", "auto") != "auto":
             selection, _, _ = self.settings(context, arguments)
             selection["revision"] = uuid4().hex
-        context.set(f"voice:{context.session_id}", selection)
-        return {"selected": name, "voices": self.library.choices(context.paths.data_dir)}
+        context.storage.set(f"voice:{context.session_id}", selection)
+        return {"selected": name, "voices": self.library.choices(context.storage.data_dir)}
 
     def clone(self, context, arguments):
         self.bind(context)
@@ -220,16 +225,16 @@ class VoicePlugin:
         transcript = arguments.get("transcript", "").strip()
         if not title or "<|" in transcript:
             raise PluginError("voice_input_invalid", "请检查音色名称和录音原文", 422)
-        audio = reference_wav(arguments["audio"], self.reference, self.asr, lambda: check_cancelled(context))
+        audio = reference_wav(arguments["audio"], self.reference, self.asr, context.check_cancelled)
         if not transcript:
             transcript = self.transcribe(context, audio, "audio/wav")
-        check_cancelled(context)
-        name = self.library.add(context.paths.data_dir, title, transcript, audio)
+        context.check_cancelled()
+        name = self.library.add(context.storage.data_dir, title, transcript, audio)
         return {"voice": name, "title": title}
 
     def synthesize(self, context, settings, voice, item, text, delivery, kind):
         identifier, options = settings["model"], settings["options"].copy()
-        check = lambda: check_cancelled(context)
+        check = context.check_cancelled
         check()
         remote = cloud.profile(identifier, "tts") if identifier.startswith("cloud:") else None
         if delivery and identifier != "auto":
@@ -262,7 +267,7 @@ class VoicePlugin:
                     worker.close()
             if runtime == "audio":
                 return self.asr.synthesize(item, options, text, voice, self.tts.threads, started, check, self.tts.timeout)
-            cache = context.paths.cache_dir
+            cache = context.storage.cache_dir
             if item is None:
                 return self.tts.synthesize(text, delivery, voice, cache, started, check)
             return workers[runtime].synthesize(text, delivery, voice, cache, started, check, item=item, options=options)
@@ -274,7 +279,7 @@ class VoicePlugin:
             raise PluginError("voice_input_invalid", "请输入要试听的原话", 422)
         settings, voice, item = self.settings(context, arguments)
         audio = self.synthesize(context, settings, voice, item, text, "", "audition")
-        check_cancelled(context)
+        context.check_cancelled()
         self.last_audition = {**settings, "id": context.operation_id, "text": text,
                               "wav": b64encode(audio).decode("ascii")}
         return {"audition_id": context.operation_id, "voice": settings["voice"]}
@@ -290,12 +295,14 @@ class VoicePlugin:
             self.resolve(context, settings)
         except PluginError as error:
             return {"code": error.code, "reason": str(error)}
+        if context.trigger == "event" and settings["model"].startswith("cloud:"):
+            context.declare_external(settings["target"])
         return (self.tts.detect().issue or True) if settings["model"] == "auto" else True
 
     def transcribe(self, context, audio, mime):
         self.bind(context)
         start = monotonic()
-        selected = context.get("recognition")
+        selected = context.storage.get("recognition")
         extra = {}
         if selected and selected["model"] != "auto":
             row, item = self.model("asr", selected["model"])
@@ -304,7 +311,7 @@ class VoicePlugin:
         def started():
             record_call(context, "transcription", self.asr.directory.name)
 
-        text = self.asr.transcribe(audio, mime, started, lambda: check_cancelled(context), **extra)
+        text = self.asr.transcribe(audio, mime, started, context.check_cancelled, **extra)
         context.event("transcription_completed",
                       {"model": self.asr.directory.name, "chars": len(text), "duration_ms": round((monotonic() - start) * 1000)})
         return text
@@ -312,8 +319,8 @@ class VoicePlugin:
     def cloud_handler(self, profile):
         def transcribe(context, audio, mime):
             self.bind(context)
-            check = lambda: check_cancelled(context)
-            options = validate_options(profile["fields"], context.get(profile["id"]) or {})
+            check = context.check_cancelled
+            options = validate_options(profile["fields"], context.storage.get(profile["id"]) or {})
             wav = self.asr.cloud_wav(audio, mime, check)
             with remote_call(context, "transcription", profile, check) as started:
                 text = cloud.transcribe(profile["engine"], wav, options, started, check, self.config["cloud"],
@@ -341,7 +348,7 @@ class VoicePlugin:
                     raise PluginError("voice_control_marker", "请提供原话和简短语气", 422)
                 voice, item, _ = self.resolve(context, settings)
                 audio = self.synthesize(context, settings, voice, item, text, delivery, "synthesis")
-                check_cancelled(context)
+                context.check_cancelled()
                 part = context.media_from_bytes("audio", text, "audio/wav", audio)
             except (PluginError, OSError, ValueError) as error:
                 code = getattr(error, "code", "tts_failed")
@@ -368,6 +375,8 @@ def remote_call(context, kind, row, authorize):
     def started():
         nonlocal sent
         authorize()
+        if context.trigger == "event":
+            context.authorize_external(row["target"], call)
         context.event("speech_inference_started", {"call_id": call, "kind": kind, "model": row["model"],
                                                      "target": row["target"], "provider": row["engine"]})
         sent = True
@@ -403,7 +412,7 @@ def activate(registry: Registrar):
             registry.transcriber(row["engine"], row["title"] + " · 云端", plugin.cloud_handler(row),
                                  upload_target=row["target"])
     registry.tool("prepare", lambda context: plugin.tool(context, description), description=description,
-                  interactive=True, produces_media=True, available=plugin.available, args_schema=plugin.arguments, title="准备语音",
+                  interactive=True, event=True, produces_media=True, available=plugin.available, args_schema=plugin.arguments, title="准备语音",
                   definition_mode="declared", requires_tools={"interactive": ["send_media"]})
     registry.page_data(plugin.page, resource=plugin.read_sample)
     model = {"type": "string", "minLength": 1, "maxLength": 128}

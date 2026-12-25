@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>语音</title>
   <link rel="stylesheet" href="/native/ui/theme.css">
+  <link rel="stylesheet" href="/native/ui/lucide.css">
   <script src="/native/ui/theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
@@ -14,9 +15,19 @@
 <body>
   <main>
     <p id="status" role="status"></p>
-    <section aria-labelledby="library-title">
+    <nav aria-label="语音设置">
+      <button id="tts-jump" type="button">
+        <i class="audio-lines" aria-hidden="true"></i>
+        <span><strong id="tts-title">伴侣发语音</strong><small id="tts-state"></small></span>
+      </button>
+      <button id="asr-jump" type="button">
+        <i class="mic" aria-hidden="true"></i>
+        <span><strong>我说话转文字</strong><small id="asr-state"></small></span>
+      </button>
+    </nav>
+    <section aria-labelledby="library-title" id="synthesis-section">
       <header>
-        <h2 id="library-title">语音合成</h2>
+        <h2 id="library-title">声音与试听</h2>
         <button id="disable" type="button" hidden>关闭伴侣语音</button>
       </header>
       <p id="current" class="hint"></p>
@@ -28,6 +39,12 @@
         <p id="tts-hint" class="hint"></p>
         <div id="tts-fields" class="fields"></div>
         <p id="resources" class="issue" role="status"></p>
+        <details id="tts-help" class="trouble" hidden>
+          <summary>查看配置详情</summary>
+          <p id="tts-detail"></p>
+          <button type="button" id="tts-folder">查看本机模型目录</button>
+        </details>
+        <button id="clone-link" type="button" hidden>用参考录音创建音色</button>
         <div class="controls actions">
           <button id="save" type="button" disabled>应用给当前伴侣</button>
           <small id="apply-note"></small>
@@ -58,7 +75,7 @@
         <button id="create" type="button" disabled>创建音色</button>
       </form>
     </details>
-    <section aria-labelledby="recognition-title">
+    <section aria-labelledby="recognition-title" id="recognition-section">
       <header><h2 id="recognition-title">录音转写</h2></header>
       <p id="asr-current" class="hint"></p>
       <form id="recognition" class="editor">
@@ -66,6 +83,11 @@
         <p id="asr-hint" class="hint"></p>
         <div id="asr-fields" class="fields"></div>
         <p id="asr-issue" class="issue" role="status"></p>
+        <details id="asr-help" class="trouble" hidden>
+          <summary>查看配置详情</summary>
+          <p id="asr-detail"></p>
+          <button type="button" id="asr-folder">查看本机模型目录</button>
+        </details>
         <div class="controls actions">
           <button id="save-asr" type="button" disabled>保存本机转写</button>
           <small id="asr-note"></small>

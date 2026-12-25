@@ -1,10 +1,20 @@
 {
   "id": "skills",
   "title": "技能",
-  "version": "1.0.1",
-  "host_api": 1,
-  "requires": ["context", "material_sources", "private_data", "command", "page", "page_data",
-               "page_state", "tool_catalog", "turn_preview"],
+  "version": "1.1.2",
+  "help": {
+    "description": "教伴侣何时用工具，试算哪些指导能带入聊天。",
+    "usage": "选择「伴侣名 · 试算」，输入一句话再点「试算」。打开技能不会替伴侣开启工具。"
+  },
+  "material_help": {
+    "guides": {
+      "description": "合并这位伴侣已启用且本轮所需工具都可用的技能，逐项列出名称、工具和使用方法。没有符合条件的技能，或已启用技能总字数超限时为空。",
+      "example": "## 回想原话（chat_history__search）\n对方问之前说过的细节、眼前对话又不能确定时，用有辨识度的词或已知日期查原话。看清说话人和前后文。没找到可以换个线索，仍不确定就坦白。普通闲聊不用翻记录。"
+    }
+  },
+  "host_api": 2,
+  "requires": ["context", "material_sources", "plugin_storage", "command", "page", "page_data",
+               "page_state", "tool_catalog", "turn_preview", "event_turn"],
   "backend": "plugin.py",
   "frontend": "ui/index.html"
 }

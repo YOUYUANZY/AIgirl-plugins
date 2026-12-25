@@ -43,7 +43,23 @@ header { margin-bottom: 14px; padding-block: 12px }
 main > details { margin-top: 12px }
 #notice { color: var(--accent); margin: 8px 0; min-height: 1.5em }
 #warning,.error,#notice.error { color: var(--ui-danger, #ffb9bb) }
-#overview div { flex: 1; min-width: min(280px,100%) }
+#overview > div { flex: 1; min-width: min(208px,100%) }
+#overview b { overflow-wrap: anywhere }
+#organizerStatus { border-left: 1px solid var(--line); padding-left: 18px }
+#overview #marked, #scope.quote {
+  background: var(--ui-input, var(--panel)); border-left: 3px solid var(--accent);
+  border-radius: 4px 10px 10px 4px; padding: 8px 14px;
+}
+#overview #marked { flex-basis: 100%; margin-top: 4px }
+#marked > div { flex: 1 1 230px; min-width: 0 }
+#manualAppend { margin-top: 12px }
+#purpose { margin-top: 4px }
+#path { margin-top: 8px; font-size: 12px }
+#enable { max-width: 100%; overflow-wrap: anywhere }
+#marked small { color: var(--accent) }
+#markedText, #scope.quote { color: inherit; font-size: 14px }
+#markedText { margin: 1px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+#scope.quote { margin-top: 14px; max-height: 28vh; overflow-y: auto }
 .library { display:grid; grid-template-columns: minmax(225px,28%) minmax(0,1fr); gap: 14px; margin: 14px 0 }
 aside,article { min-width: 0; display: flex; flex-direction: column }
 #keyword { width: 0; flex:1 }
@@ -106,6 +122,8 @@ button:disabled {
   font-weight: 400; cursor: not-allowed;
 }
 @media (max-width: 760px) {
+  #overview > div { flex-basis: 100% }
+  #organizerStatus { border: 0; padding: 0 }
   dialog { padding-inline: 14px }
   .runGrid, .promptGrid { grid-template-columns: 1fr; gap: 14px }
   .caps { border: none; border-top: 1px solid var(--line); padding: 14px 0 0 }

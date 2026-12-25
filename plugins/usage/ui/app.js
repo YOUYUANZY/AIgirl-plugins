@@ -16,6 +16,7 @@ const usageKinds = { chat: "聊天模型", embedding: "嵌入", external: "外�
 
 let connected = false;
 let sessionId = null;
+let sessionName = null;
 let period = "week";
 let model = null;
 let nextCursor = null;
@@ -105,6 +106,37 @@ function filterModel(value) {
   loadPage();
 }
 
+function purpose(item, entry) {
+  let kind = usageKinds[item.kind] ?? item.kind;
+  if (item.kind === "chat") {
+    if (item.owner !== "host") kind = "插件模型";
+    else if (entry?.path === "interactive_reply") kind = "伴侣即时回复";
+    else if (entry?.path === "/native/model-config/test") kind = "模型推理测试";
+  }
+  const name = entry ? entry.session_name : item.session_id === sessionId ? sessionName : null;
+  const companion = !item.session_id ? "全局" : name || (entry ? "伴侣已删除" : "伴侣待核实");
+  return companion + " · " + kind;
+}
+
+async function checkReply(item, label, target) {
+  target.textContent = "正在核对回复…";
+  try {
+    const entry = await HarnessPage.request("harness:operation", {operation_id: item.operation_id, view: "summary"});
+    if (entry.id !== item.operation_id || entry.session !== item.session_id) throw new Error("操作不匹配");
+    label.textContent = purpose(item, entry);
+    if (!entry.session || !entry.publication?.committed || !entry.publication.message_id) {
+      target.textContent = "没有可定位的回复";
+      return;
+    }
+    const locate = element("button", "定位回复");
+    locate.addEventListener("click", () => parent.postMessage({type: "harness:locate",
+      session_id: entry.session, message_id: entry.publication.message_id}, "*"));
+    target.replaceChildren(locate);
+  } catch {
+    target.textContent = "暂时无法核对回复";
+  }
+}
+
 function renderDetails(item) {
   const details = element("tr", undefined, "details");
   const cell = details.insertCell();
@@ -112,7 +144,7 @@ function renderDetails(item) {
   const fields = element("dl");
   const values = [
     ["操作时间", exactTime.format(new Date(item.started_at))],
-    ["用途", usageKinds[item.kind] ?? item.kind],
+    ["归属", item.owner === "host" ? "宿主" : item.owner],
     ["输入 Token", tokens(item.input_tokens)],
     ["输出 Token", tokens(item.output_tokens)],
     ["精确金额", item.cost_usd == null ? "未知" : "USD " + item.cost_usd],
@@ -142,32 +174,33 @@ function renderDetails(item) {
     }
     feedback.textContent = copied ? "已复制操作编号" : "已选中操作编号，按 Ctrl+C 复制";
   });
-  operation.append(id, copy, feedback);
+  const target = element("span", undefined, "reply-target");
+  target.setAttribute("role", "status");
+  operation.append(target, id, copy, feedback);
   cell.append(fields, operation);
   return details;
 }
 
 function renderRow(item) {
   const row = element("tr");
-  const owner = item.owner === "host" ? "宿主" : item.owner;
   const time = timestamp.format(new Date(item.started_at));
   const modelCell = element("td", undefined, "model-cell");
+  const label = element("span", purpose(item), "usage-purpose");
+  modelCell.append(label);
   if (item.model) {
     const link = element("button", item.model, "model-link");
     link.setAttribute("aria-label", "按模型筛选 " + item.model);
     link.addEventListener("click", () => filterModel(item.model));
     modelCell.append(link);
-  } else {
-    modelCell.append(element("span", usageKinds[item.kind] ?? "模型未知"));
   }
-  modelCell.append(element("span", owner, "owner"));
+  if (item.owner !== "host") modelCell.append(element("small", item.owner, "owner"));
 
   const costCell = element("td", item.cost_usd == null ? "未知" : dollars(item.cost_usd), "cost");
   costCell.classList.toggle("unknown", item.cost_usd == null);
   const detailCell = element("td", undefined, "details-cell");
   const toggle = element("button", "详情", "detail-button");
   toggle.setAttribute("aria-expanded", "false");
-  toggle.setAttribute("aria-label", "查看费用详情 " + (item.model ?? owner) + " " + time);
+  toggle.setAttribute("aria-label", "查看费用详情 " + (item.model ?? item.owner) + " " + time);
   let details = null;
   toggle.addEventListener("click", () => {
     if (!details) {
@@ -178,6 +211,7 @@ function renderRow(item) {
     }
     toggle.setAttribute("aria-expanded", String(!details.hidden));
     toggle.textContent = details.hidden ? "详情" : "收起";
+    if (!details.hidden) void checkReply(item, label, details.querySelector(".reply-target"));
   });
   detailCell.append(toggle);
   row.append(
@@ -206,10 +240,11 @@ window.addEventListener("message", (event) => {
   if (event.source !== parent) return;
   const response = event.data;
   if (response?.type === "harness:context") {
-    const changedSession = sessionId !== response.session_id;
+    const reload = !connected || sessionId !== response.session_id || sessionName !== response.session_name;
     sessionId = response.session_id;
+    sessionName = response.session_name;
     const scope = byId("scope");
-    const reload = !connected || (changedSession && scope.value === "current");
+    scope.options[1].textContent = sessionName ? "当前 · " + sessionName : "当前伴侣";
     scope.options[1].disabled = !sessionId;
     if (!sessionId) scope.value = "all";
     connected = true;

@@ -1,16 +1,21 @@
 {
   "id": "presets",
   "title": "预设",
-  "version": "3.2.1",
-  "host_api": 1,
+  "version": "3.7.1",
+  "help": {
+    "description": "调整聊天语气，预览这次会带上哪些记忆、工具指导和时间信息。",
+    "usage": "从聊天设置打开当前预设，填写一条样例消息后预览。点未带入的来源可回到对应位置调整。"
+  },
+  "host_api": 2,
   "requires": [
     "page",
     "page_state",
     "page_data",
     "page_download",
     "command",
-    "private_data",
+    "plugin_storage",
     "turn_policy",
+    "event_turn",
     "turn_policy_state",
     "context_window",
     "turn_preview",

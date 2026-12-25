@@ -127,7 +127,7 @@ def analyze_import(original: dict) -> dict:
             raise ValueError(f"{identifier}消息角色无效。")
         triggers = prompt.get("injection_trigger") or []
         if isinstance(triggers, list):
-            unsupported = [trigger for trigger in triggers if trigger not in ("normal", "regenerate")]
+            unsupported = [trigger for trigger in triggers if trigger not in ("normal", "regenerate", "event")]
             if unsupported:
                 issues.append(_issue("UNSUPPORTED_GENERATION_TRIGGER", "已保留触发类型" + "、".join(map(str, unsupported)) + "；本应用目前只产生normal/regenerate事件。", entry_id=identifier))
         references.append({"id": identifier, "enabled": bool(item.get("enabled", True)), "role": role,

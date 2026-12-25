@@ -51,6 +51,11 @@ label input, label select { color: var(--text); width: 100%; min-width: 0; }
 #back { display: none; }
 .overview { border-bottom: 1px solid var(--line); padding-bottom: 9px; display: grid; gap: 4px; }
 .overview p { overflow-wrap: anywhere; }
+.overview h2 { overflow-wrap: anywhere; }
+.overview .list-heading { justify-content: flex-start; }
+.overview .list-heading .actions { margin-inline-start: auto; }
+.overview .locate { color: var(--focus); border-color: var(--focus); }
+.overview > details p { margin-block: 6px; }
 .facts { gap: 6px 14px; line-height: 1.45; }
 .facts span { display: inline-block; color: var(--muted); }
 .group { padding: 10px 0; border-bottom: 1px solid var(--line); }

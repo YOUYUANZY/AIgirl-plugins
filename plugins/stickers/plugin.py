@@ -14,7 +14,7 @@ class Query(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=12, description="需要同时具备的普通标签")
 
 
-DESCRIPTION = "按意思或标签找本伴侣可用的表情，数量和排序由伴侣设置决定。可留空浏览。结合实际可见的图片、用法和对白挑选，合适时用 send_media 发送一张，否则继续聊天。"
+DESCRIPTION = "按意思或标签找本伴侣的表情，留空可浏览。结合可见图片、用法和对白挑选，合适才用 send_media 发一张。"
 
 
 def finder(ctx):
@@ -83,6 +83,7 @@ def activate(registry):
         title="找表情",
         args_schema=Query,
         interactive=True,
+        event=True,
         produces_media=True,
         definition_mode="declared",
         available=available,

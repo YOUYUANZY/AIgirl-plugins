@@ -1,8 +1,13 @@
 {
   "id": "chat_history",
   "title": "查聊天记录",
-  "version": "1.1.1",
-  "host_api": 1,
-  "requires": ["history_search", "tool", "tool_definitions", "interactive_reply"],
+  "version": "1.2.2",
+  "help": {
+    "description": "聊天时请伴侣按关键词或日期帮你找以前说过的原话。",
+    "usage": "聊天模型需要支持工具，并允许查聊天记录。伴侣会按需查找。实际查过时，可从操作记录核对条件和结果。",
+    "example": "帮我翻一下上周聊到露营的那段记录，我当时说要带什么？"
+  },
+  "host_api": 2,
+  "requires": ["history_search", "tool", "tool_definitions", "interactive_reply", "event_turn"],
   "backend": "plugin.py"
 }

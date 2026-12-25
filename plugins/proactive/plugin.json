@@ -1,0 +1,19 @@
+{
+  "id": "proactive", "title": "主动会话", "version": "1.0.3", "host_api": 2,
+  "help": {
+    "description": "实验版 · 和伴侣约个时间，或让对方平时主动来找你。",
+    "usage": "日常联系和按约联系分别授权。开启按约联系后，可在聊天里约时间，也可在这里添加、改约或取消。"
+  },
+  "material_help": {
+    "contact": {
+      "description": "普通聊天时，提示上次发言后伴侣主动联系的轮数、已有约定或约定权限。未授权主动会话或没有相关提示时为空。伴侣主动联系时，提供联系指引和本次约定等线索。",
+      "example": "上次用户发言距今约 45 分钟。期间你主动联系了 1 轮。"
+    }
+  },
+  "backend": "plugin.py", "frontend": "ui/index.html",
+  "requires": [
+    "event_turn", "session_job", "plugin_storage", "history", "cancellation",
+    "tool", "tool_definitions", "interactive_reply", "dispatch_input",
+    "context", "material_sources", "command", "page", "page_data", "page_state", "turn_preview"
+  ]
+}

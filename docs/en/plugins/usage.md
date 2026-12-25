@@ -2,38 +2,18 @@
 
 [简体中文](../../../plugins/usage/README.md)
 
-Open **Plugins → Costs (插件 → 费用)** to see the known total in US dollars, the call count, and the number of calls whose cost is unknown. The default range covers the last seven calendar days, including today, in your local time zone. You can also choose today, this month, or all time.
+Open **插件 → 费用** to check recent spending or find out why one reply has several charges. The default view covers all companions over the last seven local calendar days, including today.
 
-Filter by all companions or the companion selected in the host sidebar. Click a model name in the list to show only that model.
+- Select a companion in the sidebar and choose **当前伴侣** to narrow the list. Click a model name to filter by model. Date options include today, this month and all time.
+- Choose **详情** for the full timestamp, purpose, companion, model, input and output tokens, amount and source. **定位回复** jumps to the last accessible reply from the operation. Copy the operation ID into **运行日志** for a breakdown.
+- **加载更早记录** keeps the same filters and totals. Choose **刷新** to include new calls.
 
-## Read the ledger
+## Read the totals
 
-Each row represents one call, in host ledger order. The timestamp is the start of the operation that made the call. Rows show the model and the component responsible. Expand **Details (详情)** for the full timestamp, purpose, exact amount, and price source. You can also copy the operation ID to look it up in [Run logs](logs.md). In narrow windows, input and output token counts appear here too.
+**Each row represents one call.** Several calls can contribute to the same reply. When a message is missing or inaccessible, you can still inspect the entry and copy its operation ID. You can jump to a reply directly from this page.
 
-The known total includes both provider-reported amounts and the host’s estimates. Unknown amounts are shown separately. For new chat calls to an official OpenRouter endpoint, the host records `usage.cost` as **Reported by provider (服务商报告)**. Earlier entries retain their original amounts.
+**已知费用** adds provider-reported and estimated amounts in US dollars. **金额未知** counts calls whose cost is unknown. If there are any, the known amount covers only part of your usage. Check your provider’s bill for final charges.
 
-Opening the page, refreshing, or changing a filter recalculates the total. Navigating to an older page retrieves only that page’s rows and keeps the original filters and totals. Click **Refresh (刷新)** for the latest summary and entries.
+For the official OpenRouter endpoint, AIgirl records `usage.cost` when reported and labels it **服务商报告**. Older entries keep their recorded amounts. Disabling or uninstalling this plugin leaves the ledger intact.
 
-The summary, filters, and ledger follow the theme and accent color in **Settings → Appearance (设置 → 外观)**. Update the host and plugin together on installed copies of AIgirl.
-
-## Run from source or install separately
-
-When you run `启动桌面.cmd` from the development project root, the host discovers `plugins/usage/plugin.json` and enables it by default. **Costs (费用)** appears under **Plugins (插件)**. **Installed (已安装)** lists the source as **Project source (项目源码)**. Restart the desktop app after enabling or disabling the plugin. An installed ZIP with the same ID takes precedence.
-
-To package the plugin for another installation, run this in PowerShell from the project root.
-
-```powershell
-$packageDir = New-Item -ItemType Directory -Force runtime/plugin-packages
-Push-Location plugins/usage
-try {
-    python -m zipfile -c (Join-Path $packageDir.FullName 'usage-1.0.3.zip') plugin.json ui
-} finally {
-    Pop-Location
-}
-```
-
-On the receiving installation, open **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)**, select `runtime/plugin-packages/usage-1.0.3.zip`, and click **Install or update (安装或更新)**. Restart AIgirl. The host extracts the files to `<data root>/plugins/usage/<installation slot>/`. Disabling or uninstalling the ZIP takes effect on the next launch. The host retains the ledger, so you can view it again after re-enabling the plugin.
-
-The ZIP contains the manifest and static page. It declares `page` and `operation_read` and queries costs through the [host’s page bridge](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/sdk/README.md). Opening the page, filtering, paging, and refreshing are read-only operations and make no model calls.
-
-For more about the underlying records, see [Individual model calls](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/api/operations.md#individual-model-calls).
+The plugin reads the host ledger through the [page API](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/sdk/pages.md) with the API v2 capabilities `page` and `operation_read`.

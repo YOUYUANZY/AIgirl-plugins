@@ -12,6 +12,33 @@
 ::placeholder { color: var(--muted); }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--ui-edge, #95a9cb44) transparent; }
 body, h2, p { margin: 0; }
+nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+nav button {
+  display: flex; gap: 12px; text-align: left; align-items: center; justify-content: start;
+  padding: 14px; border-radius: 15px; background: var(--ui-surface, var(--surface));
+}
+nav button i {
+  width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0; display: grid; place-items: center;
+  background: var(--ui-active); color: var(--accent);
+}
+nav button i::after { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+nav button small { display: block; margin-top: 2px; }
+nav button small.ready { color: var(--mint); }
+nav button::after {
+  content: ""; flex-shrink: 0; width: 7px; height: 7px; border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0; margin: -4px 3px 0 auto; transform: rotate(45deg);
+}
+section, details { scroll-margin: 56px; }
+.trouble { min-width: 0; font-size: 14px; }
+.trouble summary { color: var(--accent); font-weight: 500; }
+.trouble p { color: var(--muted); margin-block: 8px; user-select: text; }
+#clone-link { justify-self: start; color: var(--accent); }
+@media (max-width: 520px) {
+  nav { gap: 8px; }
+  nav button { padding: 10px; gap: 4px; align-items: start; }
+  nav button i { display: none; }
+  nav button::after { margin-top: 6px; }
+}
 main > section + section, #add + section { margin-top: 16px; }
 main { max-width: 54rem; margin: auto; padding: clamp(14px, 3vw, 30px); overflow-wrap: anywhere; }
 main > section, #add, #status:not(:empty) {

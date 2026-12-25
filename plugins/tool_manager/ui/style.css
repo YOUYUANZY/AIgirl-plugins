@@ -41,7 +41,9 @@ code,pre { font:13px/1.5 Consolas,monospace; overflow-wrap:anywhere }
 .tool-row.selected { border-radius:8px; background:var(--ui-active, #2b2c39); box-shadow:inset 3px 0 var(--accent) }
 .pick { text-align:left; background:transparent; border:0; width:100%; padding:6px 12px }
 .pick strong { display:block; font-weight:600 }
-.pick small { display:block }
+.pick small { display:block; overflow-wrap:anywhere }
+.pick strong, #availability-context { overflow-wrap:anywhere }
+.headings { justify-content:space-between; margin-bottom:10px }
 .blocked { color:var(--ui-warning, #edcaa1) }
 .mode { padding:3px 5px; font-size:13px }
 .editor { align-self:start }
@@ -70,12 +72,17 @@ dialog header { margin-bottom:10px }
 [hidden] { display:none !important }
 #back { display:none }
 #notice:not(:empty) { margin:0 0 12px; color:var(--mint) }
+#notice.blocked:not(:empty), #changes { color:var(--ui-warning, #edcaa1) }
 .editor details p { white-space:pre-wrap }
 button:disabled {
   background: var(--ui-hover, #363948); color: var(--muted); border-color: transparent;
   font-weight: 400; cursor: not-allowed;
 }
 @media (max-width:720px) {
+  .tool-row { padding-right:4px; gap:4px }
+  .pick { padding-inline:8px }
+  .mode { max-width:124px }
+  .actions span { flex-basis:100% }
   .layout { display:block }
   #back { display:inline }
   .editor { display:none }

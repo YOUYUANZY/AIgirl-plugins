@@ -64,7 +64,9 @@ def invalid(detail):
 
 @contextmanager
 def database(ctx, *, write=False):
-    path = ctx.paths.data_dir / "stickers.sqlite3"
+    if write and ctx.storage.readonly:
+        raise PermissionError("当前回调只允许读取图库")
+    path = ctx.storage.data_dir / "stickers.sqlite3"
     if not write and not path.exists():
         yield None
         return

@@ -61,11 +61,19 @@
         <button id="rename-tag">改名或合并</button>
       </div></details>
     </section>
-    <div id="library-state" class="empty" role="status"><p id="state-text">正在读取图库…</p><button id="retry" hidden>重新读取</button></div>
+    <div id="library-state" class="empty" role="status">
+      <p id="state-text">正在读取图库…</p>
+      <button id="first-import" class="primary" hidden>导入第一张</button>
+      <button id="retry" hidden>重新读取</button>
+    </div>
     <div id="grid" hidden></div>
   </section>
-  <details id="preferences" hidden><summary>伴侣设置</summary><label class="check"><input id="enabled" type="checkbox"><span id="enabled-label">允许当前伴侣主动发表情</span></label>
-    <div class="fields">
+  <details id="preferences" hidden><summary>伴侣设置 <span id="selection-state" class="edit-state" role="status"></span></summary>
+    <div class="instant">
+      <label class="check"><input id="enabled" type="checkbox"><span id="enabled-label">允许当前伴侣主动发表情</span></label>
+      <small id="enabled-state" role="status">立即生效</small>
+    </div>
+    <div class="fields" id="selection-fields">
       <label>每次最多给模型几张候选图<input id="candidate-count" type="number" min="1" step="1" required></label>
       <label>模型怎样挑表情<select id="candidate-vision"><option value="auto">按模型能力看图</option><option value="text">仅按文字资料挑选</option></select></label>
       <p>看图时，候选缩略图会发给当前聊天模型，产生图片输入用量。动图只给模型看第一帧。</p>
@@ -74,12 +82,16 @@
         <label>完整检索词命中<input id="word-weight" type="number" min="1" step="1" required></label>
         <label>相邻两字命中<input id="pair-weight" type="number" min="1" step="1" required></label>
       </details>
-      <div class="form-row"><button id="save-selection" type="button">保存挑选设置</button><button id="selection-defaults" type="button">填入默认值</button></div>
+      <div class="form-row"><button id="save-selection" type="button" class="primary">保存挑选设置</button><button id="discard-selection" hidden>放弃修改</button><button id="selection-defaults" type="button">填入默认值</button></div>
     </div></details>
   <section id="detail" hidden>
     <div class="section-head"><h2 id="item-title"></h2><button id="back">返回图库</button></div>
     <div class="item-card"><img id="preview" alt=""><div><div id="readings"></div><button id="choose" class="primary">选这张图</button></div></div>
-    <details id="editor"><summary>编辑表情</summary><div class="fields">
+    <div class="summary-pair">
+      <div><span>图片允许范围</span><strong id="picture-scope"></strong></div>
+      <div id="known-scope"><span>谁知道这个梗</span><strong id="meaning-scope"></strong></div>
+    </div>
+    <details id="editor"><summary>编辑表情 <span id="picture-state" class="edit-state" role="status"></span></summary><div class="fields">
       <label>名称<input id="name" maxlength="160"></label><label>画面或图中文字<textarea id="description" maxlength="1200"></textarea></label>
       <label>基础分类<select id="item-category"></select></label>
       <label>普通标签<input id="tags" list="tag-list"></label><label class="check"><input id="favorite" type="checkbox">收藏</label>
@@ -89,15 +101,15 @@
         <div id="audience" class="choices"></div>
       </fieldset>
       <label class="check"><input id="requires-lore" type="checkbox">有合适的梗才主动使用</label>
-      <div class="toolbar"><button id="save-item" class="primary">保存资料</button><button id="remove">从图库移除</button></div>
+      <div class="toolbar"><button id="save-item" class="primary">保存资料</button><button id="discard-picture" hidden>放弃修改</button><button id="remove">从图库移除</button></div>
     </div></details>
-    <details id="lore-editor"><summary>补充梗背景</summary><div class="fields">
+    <details id="lore-editor"><summary>补充梗背景 <span id="lore-state" class="edit-state" role="status"></span></summary><div class="fields">
       <label>已有的梗<select id="existing"></select></label><label>梗名<input id="lore-name" maxlength="160"></label>
       <label>这个梗是怎么回事<textarea id="meaning"></textarea></label>
       <fieldset><legend>知情范围</legend><div id="lore-audience" class="choices"></div></fieldset>
       <label>别称或私梗标签<input id="aliases"></label><label>典型对白<input id="example"></label><label>容易用错的场合<input id="avoid"></label>
       <label>这张图取哪层意思<input id="reading"></label><label class="check" id="cite-box"><input id="cite" type="checkbox">以当前消息为出处</label>
-      <div class="toolbar"><button id="save-lore" class="primary">保存梗背景</button><button id="reuse">关联已有梗</button><button id="unlink">解除关联</button></div>
+      <div class="toolbar"><button id="save-lore" class="primary">保存梗背景</button><button id="discard-lore" hidden>放弃修改</button><button id="reuse">关联已有梗</button><button id="unlink">解除关联</button></div>
     </div></details>
   </section>
 </main>

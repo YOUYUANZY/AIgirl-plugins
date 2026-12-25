@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>主动会话（实验版）</title>
+  <link rel="stylesheet" href="/native/ui/theme.css">
+  <script src="/native/ui/theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="/native/ui/page-client.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1><span id="title">主动会话</span> <span class="experimental">实验版</span></h1>
+  <button id="refresh">刷新</button>
+  <button id="pause" hidden>全部暂停</button>
+</header>
+<p role="status" id="notice"></p>
+<main hidden>
+  <section id="permissions">
+    <div class="row">
+      <div><h2>平时也可以来找我</h2><p id="daily"></p></div>
+      <div class="actions"><button id="cancel_daily" hidden>这次先不来</button><button id="dailyOff">关闭</button><button id="dailyOpen">预览并开启</button></div>
+    </div>
+    <div class="row">
+      <div><h2>聊天里约好联系</h2><p id="appointment"></p></div>
+      <div class="actions"><button id="appointmentOff">关闭</button><button id="appointmentOpen">预览并开启</button></div>
+    </div>
+  </section>
+  <section id="schedule">
+    <div class="row"><h2>约定</h2><button id="new">添加约定</button></div>
+    <div id="appointments"></div>
+    <p>按本机时间尝试联系。免打扰、睡眠、彻底退出或忙碌时可能错过约定。重要事项请另设闹钟。</p>
+  </section>
+  <section>
+    <form id="preferences">
+      <div class="row"><h2>联系节奏</h2><small id="savedMode"></small></div>
+      <div class="fields">
+        <label><input type="radio" name="mode" value="auto" checked>伴侣自己决定</label>
+        <label><input type="radio" name="mode" value="manual">我设频率</label>
+      </div>
+      <div id="manual" class="fields" hidden>
+        <label>至少间隔（分钟）<input id="minimum" type="number" min="1" max="525600"></label>
+        <label>至多间隔（分钟，可空）<input id="maximum" type="number" min="1" max="525600"></label>
+        <label>我没回复时<select id="unanswered"><option value="normal">按原频率</option><option value="slow">间隔加倍</option><option value="wait">等我先聊</option></select></label>
+      </div>
+      <p id="automatic"></p>
+      <h2>免打扰</h2>
+      <div class="fields">
+        <label>每天从<input id="start" type="time"></label>
+        <label>到<input id="end" type="time"></label>
+        <label>临时安静到<input id="quiet" type="datetime-local"></label>
+        <button id="clear" type="button">全部清空</button>
+      </div>
+      <p>免打扰适用于这位伴侣的日常联系和约定。修改节奏会重新计算已开启的日常联系时间。</p>
+      <div class="row" id="preferencesBar">
+        <div role="status">
+          <strong id="preferencesState"></strong>
+          <small id="preferencesError"></small>
+        </div>
+        <div class="actions">
+          <button type="button" id="discard" hidden>放弃修改</button>
+          <button type="button" id="save" class="primary" hidden>保存设置</button>
+        </div>
+      </div>
+    </form>
+  </section>
+  <section>
+    <h2>最近结果</h2>
+    <div id="recent"></div>
+  </section>
+</main>
+
+<dialog id="resolve" aria-labelledby="resolveTitle">
+  <h2 id="resolveTitle"></h2>
+  <div class="actions"><button type="button" data-close>继续编辑</button><button type="button" id="resolveAction"></button></div>
+</dialog>
+
+<dialog id="edit">
+  <form id="booking">
+    <h2 id="editTitle">添加约定</h2>
+    <p id="source"></p>
+    <div class="fields">
+      <label>本地开始时间<input type="datetime-local" id="at" required></label>
+      <label>有效期至<input type="datetime-local" id="until"></label>
+    </div>
+    <p id="duration"></p>
+    <label>想聊什么（可空）<input type="text" maxlength="400" id="note"></label>
+    <div class="actions"><button type="button" data-close>返回</button><button type="button" class="primary">确认时间</button></div>
+  </form>
+</dialog>
+
+<dialog id="preview">
+  <form id="authorization">
+    <h2 id="grantTitle"></h2>
+    <p id="model"></p>
+    <p id="warning"></p>
+    <details><summary>查看模型会收到的内容</summary><div id="messages"></div></details>
+    <details><summary>允许的工具和外发目标</summary><div id="tools"></div></details>
+    <details id="limits">
+      <summary>本项每天的上限（留空不限）</summary>
+      <div class="fields">
+        <label>尝试轮数<input type="number" id="attempts" min="0"></label>
+        <label>已发轮数<input type="number" id="contacts" min="0"></label>
+        <label>媒体次数<input type="number" id="media" min="0"></label>
+      </div>
+    </details>
+    <p>开启和预览本身不调用模型。到点会请求聊天模型，保持安静也可能计费，发语音或使用其他工具可能额外收费。</p>
+    <div class="actions"><button type="button" data-close>返回</button><button type="button" class="primary">启用并在关窗后继续运行</button></div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -31,7 +31,7 @@ function run(action) {
     $("apply").disabled = true;
     try { await action(current) }
     catch (err) { if (current()) notice(err.message, true) }
-    finally { busy = false; $("apply").disabled = false }
+    finally { busy = false; updateSubmit() }
   };
 }
 function remember() {
@@ -40,7 +40,7 @@ function remember() {
 }
 function editing() {
   const changed = $("editor").value !== doc.text;
-  text("draft", changed ? "未保存 · 关闭窗口后丢弃" : "");
+  text("draft", changed ? "未保存 · 仅本窗口" : "");
   text("size", $("editor").value.length + " 字符");
   $("save").disabled = $("editor").readOnly || !changed;
   visible("discard", changed);
@@ -65,8 +65,13 @@ async function openFile(path) {
   doc = draft?.original || current;
   text("title", label(path));
   text("path", path);
+  text("purpose", path === resident ? "聊天时按预设带入的短稿" :
+    path === "relationship/promises.md" ? "保存到文库，不会安排定时联系" :
+    path === "README.md" ? "只读" : "文库资料 · 按需回想");
   $("editor").value = draft?.text ?? current.text;
   $("editor").readOnly = !view.options.enabled || !!view.replay || path === "README.md";
+  $("editor").placeholder = $("editor").readOnly ? "这篇文稿还没有内容" :
+    path === resident ? "例如，用户喜欢雨后老街的黑白照片。" : "在这里手写文稿";
   links(current.text);
   editing();
   if (doc.revision !== current.revision) notice("原文已更改。保留了你的草稿，请先复制需要的内容再放弃修改并重读。", true);
@@ -88,6 +93,16 @@ function draw(files) {
 const states = {running:"整理中", saved:"已保存", no_change:"无需修改", clarify:"需要问清",
                 interrupted:"中途退出", failed:"未完成"};
 const kinds = {daily:"日记", weekly:"周记", monthly:"月记", yearly:"年记", resident:"常驻", request:"委托"};
+const modelStates = {ready:"可用", unconfigured:"未绑定", incompatible:"不支持工具", unavailable:"不可用"};
+const markedText = item => (item.role === "user" ? "我" : companion) + "：" + item.text;
+function activation() {
+  const draft = drafts.settings?.[session];
+  const quickEnable = !view.options.enabled && !view.replay && !draft;
+  visible("enable", quickEnable);
+  text("enable", "为" + companion + "开启记忆");
+  $("settings").classList.toggle("primary", !view.options.enabled && !quickEnable);
+  text("settings", draft ? "继续编辑记忆设置" : "记忆设置");
+}
 function activity() {
   const v = view, u = v.usage;
   const working = v.queue || v.running && !v.interrupted;
@@ -100,8 +115,22 @@ function activity() {
     text("recent","最近" + recent.title);
     $("recent").onclick = run(() => openFile(recent.path));
   }
-  text("alert", v.replay ? "" : blocked ? "整理已暂停，请核对下方记录" : working ? "正在整理，可继续聊天" :
-    v.marked ? "已选消息 · 从手动整理核对并提交" : "");
+  const ready = v.model.status === "ready";
+  activation();
+  visible("organize", v.options.enabled);
+  visible("history", v.options.enabled);
+  text("availability", "整理模型" + modelStates[v.model.status]);
+  text("modelHint", ready ? v.model.model_name ?? v.model.model_id : "插件 → 模型管理 → 记忆整理");
+  text("alert", v.replay ? "" : blocked ? "整理已暂停，请核对下方记录" :
+    v.queue ? "已排队" : working ? "正在整理，可继续聊天" : "");
+  visible("marked", !!v.marked && v.options.enabled);
+  text("markedText", v.marked ? markedText(v.marked) : "");
+  visible("appendMarked", canAppend(v));
+  text("organize", v.marked ? "核对所选消息" : "手动整理");
+  $("organize").classList.toggle("primary", !!v.marked && ready);
+  $("appendMarked").classList.toggle("primary", !ready);
+  $("history").classList.toggle("primary", !v.marked && ready);
+  if (!ready) $("history").disabled = true;
   const nodeList = $("progress");
   nodeList.replaceChildren();
   visible("stop", working && !v.replay);
@@ -129,7 +158,6 @@ function activity() {
   const due = v.due ? " · 下次检查 " + v.due.slice(0,16).replace("T"," ") : "";
   nodeList.append(node("p", "今日自动任务 " + u.jobs + "/" + v.limits.daily_jobs +
       " · 常驻 " + u.slots.length + "/" + v.options.frequency + " · 已发现待整理 " + v.pending + " 项" + due));
-  if (v.marked) nodeList.append(node("p", "已选依据 · " + v.marked.text.slice(0,110) + " · 从手动整理发起"));
   if (blocked || working) $("activity").open = true;
   clearTimeout(timer);
   if (following) timer = setTimeout(poll, 950);
@@ -161,7 +189,7 @@ async function inclusion() {
   const v = view, opt = v.options;
   text("state", opt.enabled ? "记忆已开启 · " + (opt.automatic ? "自动整理" : "手动整理") +
     (opt.delegate ? " · 可委托修改" : "") : "这位伴侣尚未启用记忆");
-  let copy = opt.enabled ? "还没有常驻文稿" : "从记忆设置开启。手动查阅文库不会调用模型。";
+  let copy = opt.enabled ? "可手写常驻记忆" : "开启后可手写和回想 · 自动整理与聊天委托另行开启";
   if (opt.enabled && v.tokens && !v.problem) {
     try {
       const preview = await request("turn-preview", {session_id:session, text:"你好"});
@@ -169,7 +197,7 @@ async function inclusion() {
       copy = (included ? "当前预览带入常驻" : "当前预览未带入常驻") + " · 约 " + v.tokens + "/" + v.limits.resident_tokens + " Token";
     } catch { copy = "暂时无法核对预设是否带入常驻" }
   }
-  if (view === v) text("summary", (v.problem || copy) + (v.model.status === "ready" ? "" : " · 整理模型未就绪"));
+  if (view === v) text("summary", v.problem || copy);
 }
 async function load(message = "", preferred) {
   const version = ++generation;
@@ -193,18 +221,34 @@ async function load(message = "", preferred) {
 }
 
 let manualView;
+function updateSubmit() {
+  const manual = $("panel").open && !$("manual").hidden;
+  $("apply").disabled = busy || (manual && (!manualView.options.enabled || manualView.model.status !== "ready" ||
+    ($("kind").value === "request" && !manualView.marked)));
+}
 function describeTask() {
   const kind = $("kind").value;
   visible("dayLabel", kind === "daily");
   text("scope", kind === "request"
-    ? (manualView.marked ? "仅据此更新现状和对应常驻\n" + manualView.marked.text : "先在消息菜单选作记忆依据")
+    ? (manualView.marked ? markedText(manualView.marked) : "先在消息菜单选作记忆依据")
     : kind === "resident" ? "根据当前认识重新组装常驻，不占自动额度。"
     : "读取所选日期的已发布消息，包含启用前和关闭期间。一次处理一批，长日可以接着整理。");
+  $("scope").classList.toggle("quote", kind === "request" && !!manualView.marked);
+  visible("manualAppend", kind === "request" && canAppend(manualView));
+  text("settingsNote", kind === "request" && manualView.marked ? "仅据此更新现状和对应常驻" : "");
+  updateSubmit();
 }
 function showModel(data, steps, jobs, automatic) {
   const model = data.model;
-  const status = {ready:"可用",unconfigured:"未绑定",incompatible:"不支持工具",unavailable:"不可用"};
-  text("model", "整理模型 · " + (model.model_name ?? model.model_id ?? "未选择") + " · " + status[model.status]);
+  const unavailable = !$("manual").hidden && model.status !== "ready";
+  visible("risk", !unavailable);
+  if (unavailable) {
+    text("model", "整理模型" + modelStates[model.status]);
+    text("budget", "插件 → 模型管理 → 记忆整理");
+    $("budget").removeAttribute("title");
+    return;
+  }
+  text("model", "整理模型 · " + (model.model_name ?? model.model_id ?? "未选择") + " · " + modelStates[model.status]);
   const m = model.limits;
   const total = automatic && steps > 0 && jobs > 0 && Number.isSafeInteger(steps * jobs)
     ? " · 自动额度 " + jobs + " 项，每天最多 " + (steps * jobs) + " 步" : "";
@@ -221,7 +265,7 @@ const settingsForm = new MemorySettings();
 const historyPanel = new MemoryHistory();
 
 function panel(settings) {
-  text("panelTitle", settings ? "记忆设置 · " + companion : "手动整理");
+  text("panelTitle", (settings ? "记忆设置" : "手动整理") + " · " + companion);
   $("panel").classList.toggle("wide", settings);
   visible("options", settings);
   visible("manual", !settings);
@@ -246,6 +290,12 @@ function clearSettingsDraft() {
   remember();
 }
 $("settings").onclick = run(openSettings);
+$("panel").addEventListener("close", () => { if (view) activation() });
+$("enable").onclick = run(async current => {
+  if (view.options.enabled || drafts.settings?.[session] || view.replay) return;
+  await command("configure", {revision:view.revision, enabled:true, frequency:view.options.frequency});
+  if (current()) await load("已为" + companion + "开启记忆", doc?.path);
+});
 $("discardSettings").onclick = run(async current => {
   clearSettingsDraft();
   await openSettings(current);
@@ -256,8 +306,8 @@ $("organize").onclick = run(async current => {
   manualView = data;
   $("day").max = $("day").value = data.date;
   $("kind").value = data.marked ? "request" : "daily";
-  describeTask();
   panel(false);
+  describeTask();
   showModel(data, Math.min(data.limits.job_steps, data.model.max_steps), data.limits.daily_jobs, false);
 });
 $("kind").onchange = describeTask;
@@ -280,18 +330,45 @@ $("apply").onclick = run(async current => {
   await load(configure ? "设置已保存" : "已提交，请查看整理记录", doc?.path);
 });
 $("editor").oninput = () => {
+  if (!$("notice").classList.contains("error")) notice("");
   drafts[session] ??= {};
   if (editing()) drafts[session][doc.path] = {text:$("editor").value, original:doc};
   else delete drafts[session][doc.path];
   remember();
 };
+function canAppend(data) {
+  return data.options.enabled && !data.replay && Boolean(data.marked?.text.trim());
+}
+async function appendMarked(current) {
+  const data = $("panel").open ? manualView : view;
+  if (!canAppend(data)) return;
+  if ($("panel").open) $("panel").close();
+  $("keyword").value = "";
+  draw(view.files);
+  if (doc?.path !== resident) await openFile(resident);
+  const editor = $("editor");
+  if (!current() || doc?.path !== resident || editor.readOnly) return;
+  const line = (data.marked.role === "user" ? "用户" : companion) + "：" + data.marked.text;
+  const existing = editor.value.indexOf(line);
+  if (existing < 0) {
+    const end = editor.value.length;
+    editor.setRangeText((end ? "\n\n" : "") + line, end, end, "end");
+    editor.dispatchEvent(new Event("input"));
+  } else {
+    editor.setSelectionRange(existing, existing + line.length);
+    if (!$("notice").classList.contains("error")) notice("常驻文稿里已有这句原话");
+  }
+  editor.focus();
+  editor.scrollIntoView({block:"center"});
+}
+$("appendMarked").onclick = $("manualAppend").onclick = run(appendMarked);
 $("save").onclick = run(async current => {
   const path = doc.path, content = $("editor").value;
   await command("save", {path, text:content, revision:doc.revision});
   if (!current()) return;
   if ($("editor").value === content) delete drafts[session][path];
   remember();
-  await load("已保存到当前伴侣的文库", path);
+  await load("已保存到当前伴侣的文库 · " + label(path), path);
 });
 $("discard").onclick = run(async () => {
   delete drafts[session][doc.path];

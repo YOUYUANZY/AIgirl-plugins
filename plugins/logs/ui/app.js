@@ -3,8 +3,17 @@ const statuses = {pending: "未记录终态", completed: "完成", failed: "失�
 const kinds = {operation: "操作", turn: "准备与回合", model: "模型", tool: "工具", publication: "发布",
   transport: "连接", desktop: "桌面", session: "伴侣", plugin: "插件"};
 const levels = {DEBUG: "调试", INFO: "信息", WARN: "警告", ERROR: "错误"};
-const errors = {empty_reply: "没有可发布的回复", model_configuration: "模型配置不可用", plugin_activation: "插件激活失败",
-  plugin_migration: "插件安装目录迁移失败", operation_cancelled: "操作已停止", step_limit: "已达到模型步骤上限"};
+const errors = {
+  model_configuration: "准备模型 · 配置不可用", tool_capability_required: "准备模型 · 需要支持工具调用",
+  model_use_unconfigured: "准备模型 · 这项用途还没选择模型", model_use_unavailable: "准备模型 · 已选模型不可用",
+  model_use_incompatible: "准备模型 · 已选模型不满足用途要求",
+  context_window_exceeded: "组装请求 · 输入与输出预留超出模型上下文窗口",
+  model_timeout: "请求模型 · 服务超时，结果和费用可能未知", model_connection: "连接模型 · 未收到服务响应",
+  model_authentication: "连接模型 · 请检查密钥和访问权限", model_rate_limit: "请求模型 · 达到服务限额",
+  model_service_unavailable: "请求模型 · 服务暂不可用", model_rejected: "请求模型 · 服务拒绝了请求",
+  empty_reply: "生成回复 · 没有可发布的内容", step_limit: "生成回复 · 已达到模型步骤上限",
+  plugin_activation: "激活插件失败", plugin_migration: "迁移插件安装目录失败", operation_cancelled: "操作已停止",
+};
 const eventTitles = {
   "host.operation.started": "操作开始", "host.operation.finished": "操作结束", "host.operation.failed": "操作失败",
   "host.operation.completed": "操作完成", "host.operation.cancel_requested": "收到停止请求", "host.operation.cancelled": "确认停止",
@@ -91,6 +100,13 @@ function operationTitle(entry) {
   if (entry.source === "plugin_shutdown") return "插件退出";
   if (entry.source === "plugin_cleanup") return "插件清理";
   if (entry.path === "interactive_reply") return "伴侣即时回复";
+  if (entry.source === "native_desktop.settings_model") return "设置默认模型";
+  if (entry.source === "native_desktop.settings_check") return "测试模型连接";
+  if (parts[1] === "model-config") {
+    if (parts[2] === "test") return "模型推理测试";
+    return parts[2] === "connection-catalog" ? "查询模型目录" : "修改模型设置";
+  }
+  if (parts[1] === "tool-config") return "修改工具设置";
   if (parts[1] === "sessions" && parts[3] === "inputs") return "发送即时消息";
   if (parts[1] === "sessions" && parts[3] === "reply-resumptions") return "继续伴侣回复";
   if (parts[1] === "sessions" && parts[3] === "messages") return "发送消息";
@@ -128,7 +144,7 @@ function renderRow(entry) {
   const metadata = element("span", undefined, "operation-meta caption");
   const when = new Date(entry.started_at);
   item.title = dateTime.format(when);
-  metadata.append(element("span", time.format(when)), element("span", companion(entry)), element("span", duration(entry.duration_ms)));
+  metadata.append(element("span", companion(entry)), element("span", time.format(when)), element("span", duration(entry.duration_ms)));
   if (entry.cost.call_count) metadata.append(element("span", costText(entry.cost)));
   item.append(header, metadata);
   row.append(item);
@@ -217,7 +233,9 @@ function copy(field, notice) {
 }
 
 function copyGroup(entry, summary) {
-  const section = element("div");
+  const section = element("details");
+  section.append(element("summary", "操作编号与排障摘要"),
+    element("p", [entry.source, entry.path, entry.error_code].filter(Boolean).join(" · "), "caption"));
   const actions = element("div", undefined, "actions");
   const id = element("input", undefined, "id-field");
   id.readOnly = true;
@@ -226,8 +244,6 @@ function copyGroup(entry, summary) {
   const notice = element("span", undefined, "status-text");
   notice.setAttribute("role", "status");
   actions.append(id, button("复制操作编号", () => copy(id, notice)));
-  if (entry.publication.message_id) actions.append(button("定位回复", () => parent.postMessage({type: "harness:locate",
-    session_id: entry.session, message_id: entry.publication.message_id}, "*")));
   const preview = element("details");
   const content = element("textarea");
   content.readOnly = true;
@@ -625,15 +641,18 @@ function renderTimeline(entry, callLinks) {
 function renderDetail(container, entry) {
   const overview = element("section", undefined, "overview");
   const heading = element("div", undefined, "list-heading");
-  heading.append(element("h2", operationTitle(entry)), element("strong", statuses[entry.status] ?? entry.status, entry.status),
-    button("刷新详情", () => void openOperation(entry.id)));
+  const actions = element("div", undefined, "actions");
+  if (entry.session && entry.publication.message_id) actions.append(button("定位回复", () => parent.postMessage({
+    type: "harness:locate", session_id: entry.session, message_id: entry.publication.message_id}, "*"), "locate"));
+  actions.append(button("刷新详情", () => void openOperation(entry.id)));
+  heading.append(element("h2", operationTitle(entry)), element("strong", statuses[entry.status] ?? entry.status, entry.status), actions);
   const summary = [entry.model_returned ? "有模型返回记录" : null,
     entry.publication.committed ? "已发布" : (entry.calls.some(call => call.kind === "chat") ? "未找到发布记录" : null),
     entry.publication.rendered ? "桌面已显示" : (entry.publication.committed ? "未记录桌面显示" : null),
     entry.publication.response_recorded ? "已生成 HTTP 响应" : null].filter(Boolean);
-  overview.append(heading, element("p", `${dateTime.format(new Date(entry.started_at))} · ${companion(entry)}`, "caption"));
-  if (summary.length) overview.append(element("p", summary.join(" · ")));
+  overview.append(heading, element("p", `${companion(entry)} · ${dateTime.format(new Date(entry.started_at))}`, "caption"));
   if (entry.error_code) overview.append(element("p", errors[entry.error_code] ?? `错误码 ${entry.error_code}`, "failed"));
+  if (summary.length) overview.append(element("p", summary.join(" · ")));
   const facts = element("div", undefined, "facts");
   for (const fact of [duration(entry.duration_ms), costText(entry.cost), `工具请求 ${entry.tool_count}`]) facts.append(element("span", fact));
   overview.append(facts, copyGroup(entry, summary));

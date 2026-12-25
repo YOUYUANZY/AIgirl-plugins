@@ -6,6 +6,72 @@ let selectedLore = null, selectedTags = new Set(), selected = new Set();
 let tab = "all", importing = false, organizing = false, uploading = false;
 let category = "";
 let loadState = "loading", loadError = "", revision = 0, visibleItems = [];
+// 只在这次打开的页面里保留改动。重新读取图库时，未改的字段仍跟随已存值。
+const drafts = new Map(), editingLore = new Map();
+const sections = {
+  selection: {panel:"selection-fields", button:"save-selection",
+    fields:["candidate-count","candidate-vision","candidate-order","word-weight","pair-weight"]},
+  picture: {panel:"editor", button:"save-item",
+    fields:["name","description","item-category","tags","favorite","requires-lore","audience"]},
+  lore: {panel:"lore-editor", button:"save-lore",
+    fields:["lore-name","meaning","lore-audience","aliases","example","avoid","reading","cite"]},
+};
+function readField(id) {
+  const field = $(id);
+  if (field.classList.contains("choices")) return field.hidden ? null : values(id);
+  return field.type === "checkbox" ? field.checked : field.value;
+}
+function updateEdits(group) {
+  const {fields, key, saved, button} = sections[group];
+  const pending = {};
+  for (const id of fields) {
+    const value = readField(id);
+    if (JSON.stringify(value) !== JSON.stringify(saved[id])) pending[id] = value;
+  }
+  const dirty = Boolean(Object.keys(pending).length);
+  if (dirty) drafts.set(key, pending);
+  else drafts.delete(key);
+  $(group+"-state").textContent = dirty ? "未保存 · 仅本页" : "";
+  $("discard-"+group).hidden = !dirty;
+  $(button).disabled = !dirty;
+  if (group === "selection" && dirty) {
+    const hints = [];
+    if ("candidate-count" in pending) hints.push("当前 " + saved["candidate-count"] + " 张");
+    if ("candidate-vision" in pending) hints.push($("candidate-vision").querySelector('[value="'+saved["candidate-vision"]+'"]').textContent);
+    if (hints.length) $("selection-state").textContent += " · " + hints.join("、");
+  }
+}
+function bindEdits(group, key) {
+  const section = sections[group];
+  section.key = key;
+  section.saved = Object.fromEntries(section.fields.map(id => [id, readField(id)]));
+  for (const [id,value] of Object.entries(drafts.get(key) || {})) {
+    const field = $(id);
+    if (Array.isArray(value)) {
+      if (field.hidden) $("convert-scope").click();
+      scope(id,value);
+      field.dataset.edited = "true";
+    } else if (field.type === "checkbox") field.checked = value;
+    else field.value = value;
+  }
+  updateEdits(group);
+}
+for (const [group,section] of Object.entries(sections)) {
+  const edited = event => {
+    if (!section.fields.some(id => $(id).contains(event.target))) return;
+    status("");
+    updateEdits(group);
+  };
+  $(section.panel).addEventListener("input", edited);
+  $(section.panel).addEventListener("change", edited);
+  $("discard-"+group).onclick = async () => {
+    if (!await ask("放弃这一项的修改？其他未保存内容会保留。")) return;
+    drafts.delete(section.key);
+    if (group === "selection") displaySelection(library.selection);
+    else detail(library.items.find(item => item.id === current));
+    status("");
+  };
+}
 function el(tag, text) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -16,7 +82,14 @@ function status(text, error = false) {
   $("notice").dataset.error = String(error);
 }
 function on(id, fn) {
-  $(id).onclick = async () => { try { await fn(); } catch (error) { status(error.message, true); } };
+  $(id).onclick = async () => {
+    try { await fn(); }
+    catch (error) {
+      const group = Object.keys(sections).find(name => sections[name].button === id);
+      if (group) $(group+"-state").textContent = "未保存 · " + error.message;
+      else status(error.message, true);
+    }
+  };
 }
 function request(type, data = {}) {
   const id = crypto.randomUUID();
@@ -74,6 +147,7 @@ function imageExclusions(item) {
     convert.hidden = true;
     box.dataset.edited = "true";
     $("scope-hint").textContent = "保存后按下方名单排除，以后新增的伴侣也可以发。";
+    updateEdits("picture");
   };
 }
 on("confirm-cancel",()=> $("confirm").close("cancel"));
@@ -137,7 +211,7 @@ function render() {
   $("import-toggle").hidden = !managing;
   $("import-toggle").textContent = importing ? "收起导入" : "导入表情";
   $("import-toggle").setAttribute("aria-expanded", String(importing));
-  $("tools").hidden = !managing || !importing;
+  $("tools").hidden = inDetail || !importing;
   $("preferences").hidden = !managing || !context.session_id || !ready;
   $("enabled-label").textContent = "允许" + (context.session_name || "当前伴侣") + "主动发表情";
   $("message-actions").hidden = context.image_mode !== "message";
@@ -149,8 +223,10 @@ function render() {
   grid.hidden = true;
   stateBox.hidden = false;
   $("retry").hidden = loadState !== "error";
-  $("category-panel").hidden = !ready;
-  document.querySelector(".filters").hidden = !ready;
+  const emptyLibrary = ready && !library.items.length;
+  $("first-import").hidden = !emptyLibrary || importing || managed || context.image_mode !== "picker";
+  $("category-panel").hidden = !ready || emptyLibrary;
+  document.querySelector(".filters").hidden = !ready || emptyLibrary;
   if (!ready) {
     $("state-text").textContent = loadState === "error" ? loadError : "正在读取图库…";
     return;
@@ -188,7 +264,10 @@ function render() {
   selectionSummary();
   if (!visibleItems.length) {
     let empty = "没有符合当前筛选条件的表情";
-    if (!library.items.length) empty = "图库里还没有表情";
+    if (!library.items.length) {
+      empty = "图库里还没有表情";
+      stateBox.hidden = importing;
+    }
     else if (!category && !q && !selectedTags.size && tab === "fav") empty = "还没有收藏的表情";
     else if (!category && !q && !selectedTags.size && tab === "recent") empty = "还没有发送过表情";
     $("state-text").textContent = empty;
@@ -203,6 +282,9 @@ function render() {
     img.src = thumb(item.id); img.alt = item.description || item.name; img.loading = "lazy";
     b.append(img, el("span",item.name)); b.title = item.description || item.name;
     tile.append(b);
+    if (drafts.has("picture:"+item.id) || [...drafts.keys()].some(key => key.startsWith("lore:"+item.id+":"))) {
+      tile.append(el("small","未保存"));
+    }
     if (managing && organizing) {
       const check = el("input");
       check.type = "checkbox"; check.checked = selected.has(item.id);
@@ -231,17 +313,39 @@ function openItem(id) { current=id; selectedLore=context.draft_image?.id===id ? 
 function choose(item,lore) {
   request("image-choose",{id:item.id,name:item.name,lore}).catch(e=>status(e.message));
 }
+function people(ids) {
+  if (ids.includes("*")) return "所有伴侣";
+  return ids.map(id => context.image_companions?.find(person => person.id === id)?.name || "原伴侣").join("、");
+}
+function displayScopes(item) {
+  const saved = item.audience;
+  const exclude = saved.excluded ?? [];
+  let senders = "所有伴侣";
+  if (Array.isArray(saved) && saved.length) senders = people(saved);
+  else if (exclude.includes("*")) senders = "仅自己手动发";
+  else if (exclude.length) senders = "除" + people(exclude) + "以外的伴侣";
+  $("picture-scope").textContent = senders + (item.requires_lore && !exclude.includes("*") ? " · 要知道梗" : "");
+  const lore = item.lores.find(row => row.id === selectedLore) ?? (item.lores.length === 1 ? item.lores[0] : null);
+  $("known-scope").hidden = !item.lores.length;
+  $("meaning-scope").textContent = lore ? people(lore.audience) :
+    item.lores.map(row => row.name + " · " + people(row.audience)).join(" / ");
+}
 function detail(item) {
   $("item-title").textContent=item.name;
   $("preview").src=thumb(item.id); $("preview").alt=item.description||item.name;
   $("readings").replaceChildren();
+  if (!item.lores.some(row => row.id === selectedLore)) selectedLore = null;
+  displayScopes(item);
   for (const l of [{id:null,name:"按当前聊天理解"},...item.lores]) {
     const label=el("label"),radio=el("input"); radio.type="radio";radio.name="meaning";radio.checked=(selectedLore??null)===l.id;
-    radio.onchange=()=>{selectedLore=l.id;}; label.append(radio,document.createTextNode(l.name+(l.meaning?" · "+l.meaning:"")));
-    if (l.reading) label.append(el("small","　"+l.reading));
+    radio.onchange=()=>{selectedLore=l.id; displayScopes(item);};
+    const text = el("span",l.name);
+    if (l.meaning) text.append(el("small",l.meaning));
+    if (l.reading) text.append(el("small",l.reading));
+    label.append(radio,text);
     if (l.source_message && l.origin===context.session_id) {
       const source=el("button","查看出处"); source.onclick=()=>parent.postMessage({type:"harness:locate",session_id:l.origin,message_id:l.source_message},"*");
-      label.append(source);
+      text.append(source);
     }
     $("readings").append(label);
   }
@@ -250,12 +354,16 @@ function detail(item) {
   $("favorite").checked=item.favorite; $("requires-lore").checked=item.requires_lore;
   $("item-category").value = item.manual_category || "";
   imageExclusions(item);
+  bindEdits("picture", "picture:"+current);
   $("existing").replaceChildren(option("新建梗",""),...library.lores.map(l=>option(l.name,l.id)));
+  const last = editingLore.get(current);
+  if (last && library.lores.some(row => row.id === last)) $("existing").value = last;
   $("lore-editor").hidden=!context.session_id;
   $("cite-box").hidden=context.image_mode!=="message";
   loadLore();
 }
 function loadLore() {
+  editingLore.set(current,$("existing").value);
   const l=library.lores.find(l=>l.id===$("existing").value);
   const item=library.items.find(p=>p.id===current);
   $("lore-name").value=l?.name??""; $("meaning").value=l?.meaning??""; $("example").value=l?.example??"";
@@ -263,6 +371,8 @@ function loadLore() {
   scope("lore-audience",l?.audience??[context.session_id]);
   $("reading").value=item?.lores.find(row=>row.id===l?.id)?.reading??"";
   $("reuse").hidden=!l; $("unlink").hidden=!item?.lores.some(row=>row.id===l?.id);
+  $("cite").checked = false;
+  bindEdits("lore", "lore:"+current+":"+$("existing").value);
 }
 function addFiles(files) {
   if (!files.length || uploading) return;
@@ -292,7 +402,8 @@ function clearQueue() {
   $("import-category").value = "";
   renderQueue();
 }
-on("clear-queue",clearQueue);
+on("clear-queue",()=>{ clearQueue(); if (!managed) { importing=false; render(); } });
+on("first-import",() => $("files").click());
 on("pick-files",() => $("files").click());
 on("retry",refresh);
 on("import-toggle",() => {
@@ -310,16 +421,19 @@ on("select-all",() => {
   render();
 });
 $("files").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+function canImport() {
+  return managed || (context.image_mode === "picker" && !library.items.length && loadState === "ready");
+}
 document.addEventListener("dragover",e => {
-  if (managed && e.dataTransfer.types.includes("Files")) e.preventDefault();
+  if (canImport() && e.dataTransfer.types.includes("Files")) e.preventDefault();
 });
 document.addEventListener("drop",e => {
-  if (!managed || !e.dataTransfer.files.length) return;
+  if (!canImport() || !e.dataTransfer.files.length) return;
   e.preventDefault(); addFiles(e.dataTransfer.files);
 });
 document.addEventListener("paste",e => {
   const files = [...e.clipboardData.items].filter(i => i.kind === "file").map(i => i.getAsFile()).filter(Boolean);
-  if (managed && files.length) { e.preventDefault(); addFiles(files); }
+  if (canImport() && files.length) { e.preventDefault(); addFiles(files); }
 });
 on("upload",async () => {
   if (uploading) return;
@@ -378,8 +492,21 @@ $("tabs").onclick = e => {
 $("existing").onchange = loadLore;
 async function save(args, message, fromMessage = false) {
   const session = context.session_id;
-  await command(args, fromMessage);
+  const group = sections[args.action];
+  const key = group?.key;
+  if (group) {
+    $(group.panel).inert = true;
+    $(args.action+"-state").textContent = "保存中…";
+  }
+  try { await command(args, fromMessage); }
+  finally { if (group) $(group.panel).inert = false; }
   if (session !== context.session_id) return;
+  if (key && !args.reuse) drafts.delete(key);
+  if (args.action === "remove") {
+    drafts.delete("picture:"+args.id);
+    for (const id of drafts.keys()) if (id.startsWith("lore:"+args.id+":")) drafts.delete(id);
+    editingLore.delete(args.id);
+  }
   status(message);
   if (!await refresh() && session === context.session_id) status(message + "，图库暂未刷新。", true);
 }
@@ -395,14 +522,19 @@ for (const first of Object.keys(priorityNames)) {
     $("candidate-order").append(option(order.map(key => priorityNames[key]).join(" → "), order.join(",")));
   }
 }
-function displaySelection(settings) {
+function displaySelection(settings, draft = false) {
   $("candidate-count").value = settings.count;
   $("candidate-vision").value = settings.vision;
   $("candidate-order").value = settings.order.join(",");
   $("word-weight").value = settings.word_weight;
   $("pair-weight").value = settings.pair_weight;
+  if (draft) updateEdits("selection");
+  else bindEdits("selection","selection");
 }
-on("selection-defaults", () => displaySelection(library.selection_defaults));
+on("selection-defaults", () => {
+  status("");
+  displaySelection(library.selection_defaults, true);
+});
 on("save-selection", async () => {
   const button = $("save-selection");
   button.disabled = true;
@@ -412,11 +544,23 @@ on("save-selection", async () => {
     const [count, word_weight, pair_weight] = numbers;
     await save({action:"selection", selection:{count, word_weight, pair_weight, vision:$("candidate-vision").value,
       order:$("candidate-order").value.split(",")}}, "挑选设置已保存，下次找图时生效");
-  } finally { button.disabled = false; }
+  } finally { button.disabled = !drafts.has("selection"); }
 });
-on("enabled",()=> {
+on("enabled",async()=> {
+  const session = context.session_id;
   const enabled = $("enabled").checked;
-  return save({action:"enabled",value:enabled}, enabled ? "已开启本伴侣的主动发表情" : "已关闭本伴侣的主动发表情");
+  $("enabled").disabled = true;
+  $("enabled-state").textContent = "保存中…";
+  try {
+    await command({action:"enabled",value:enabled});
+    if (session !== context.session_id) return;
+    library.enabled = enabled;
+    $("enabled-state").textContent = enabled ? "已开启 · 立即生效" : "已关闭 · 立即生效";
+  } catch (error) {
+    if (session !== context.session_id) return;
+    $("enabled").checked = library.enabled;
+    $("enabled-state").textContent = error.message;
+  } finally { $("enabled").disabled = false; }
 });
 function bulk(args){if(!selected.size) throw new Error("请先勾选表情");return save({action:"bulk",ids:[...selected],...args}, "已更新 " + selected.size + " 张表情");}
 on("add-tags",()=>bulk({add:split($("bulk-tags").value)}));
@@ -464,7 +608,12 @@ window.addEventListener("message",async e=>{
     const changed=context.session_id!==msg.session_id;
     context=msg;managed=msg.image_mode==="manage"; current=null;selected.clear();selectedTags.clear();
     resetFilters();
-    if(changed) { clearQueue(); current=null; importing=organizing=false; tab="all"; $("search").value=""; library={items:[],lores:[]}; status(""); }
+    if(changed) {
+      drafts.clear();
+      editingLore.clear();
+      $("enabled-state").textContent = "立即生效";
+      clearQueue(); current=null; importing=organizing=false; tab="all"; $("search").value=""; library={items:[],lores:[]}; status("");
+    }
     scope("bulk-audience",[]);
     if(msg.image_part){$("published").src="/native/media/"+msg.image_part.media_id;$("published").alt=msg.image_part.content;}
     try {

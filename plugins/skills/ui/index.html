@@ -52,18 +52,17 @@
   </div>
   <section id="personal" hidden>
     <div class="bar"><h2 id="companion">当前伴侣</h2><span id="draft-flag"></span></div>
-    <p class="hint">只调整这位伴侣的启停，选择后立即保存。正文、必要工具在全局统一维护。</p>
-    <div id="choices"></div>
+    <p class="hint">启停选择立即保存，仅影响这位伴侣。</p>
     <section class="preview">
-      <h2>预览已保存效果</h2>
-      <p class="hint">沿用当前聊天模式和预设。仅本地试算，不发送消息，不调用模型。正式发话还需工具加载成功。</p>
+      <div class="bar"><h3>试算已保存的技能</h3><span class="hint">沿用聊天模式和预设 · 不调用模型</span></div>
       <div id="trial">
         <input id="sample" aria-label="试算消息" placeholder="输入一句话试算" required>
-        <button id="preview" class="primary">预览</button>
+        <button id="preview" class="primary">试算</button>
       </div>
+      <div id="choices"></div>
       <div id="result" aria-live="polite" hidden>
-        <div id="reasons"></div>
-        <pre id="material" hidden></pre>
+        <p class="hint" id="empty">本次未带入技能</p>
+        <details id="details"><summary>查看本次带入的技能原文</summary><pre id="material"></pre></details>
       </div>
     </section>
   </section>

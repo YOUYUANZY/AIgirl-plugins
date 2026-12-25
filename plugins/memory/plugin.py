@@ -14,7 +14,7 @@ from .settings import Configure, Edit, Instructions, Limits, Organize, Record
 from .vault import LOCK, PAGES, RESIDENT, Vault, guide, journal, period, title
 
 
-REQUEST = "仅在用户明确要求记住、更正或停用一条认识时，转交本次真实发言。仅 saved 表示已保存，需问清时请追问。"
+REQUEST = "用户明确要求记住、更正或停用某条记忆时，才转交本次原话。存疑先问，仅 saved 表示已保存。"
 
 
 class Request(Record):
@@ -32,12 +32,22 @@ def enabled(ctx):
     return bool(ctx.session_id and Vault(ctx).state()["options"]["enabled"])
 
 
+def can_recall(ctx):
+    return enabled(ctx) or {"code": "memory_disabled", "reason": "这位伴侣尚未启用记忆"}
+
+
 def can_request(ctx):
     if ctx.mode != "interactive_tool_selection" or not ctx.session_id:
         return False
     state = Vault(ctx).state()
     flags = state["options"]
-    return flags["enabled"] and flags["delegate"] and not state.get("replay") and ready(ctx)
+    if not flags["enabled"]:
+        return {"code": "memory_disabled", "reason": "这位伴侣尚未启用记忆"}
+    if not flags["delegate"]:
+        return {"code": "memory_delegation_disabled", "reason": "记忆设置中未开启聊天委托"}
+    if state.get("replay"):
+        return {"code": "memory_replay", "reason": "历史整理期间暂停聊天委托"}
+    return ready(ctx) or {"code": "memory_unavailable", "reason": "记忆整理模型当前不可用"}
 
 
 def source(ctx, message_id):
@@ -296,9 +306,9 @@ class Memory:
 def activate(registry: Registrar):
     memory = Memory()
     registry.model_use("organize", "记忆整理", capabilities=["tools"])
-    registry.context("resident", memory.material, when={"preview": True},
+    registry.context("resident", memory.material, when={"preview": True}, event=True,
                      source=MaterialSource("常驻记忆", position="before_history"))
-    registry.tool("recall", memory.recall, interactive=True, available=enabled, title="回想经历", produces_media=False,
+    registry.tool("recall", memory.recall, interactive=True, available=can_recall, event=True, title="回想经历", produces_media=False,
                   args_schema=Recall, description=RECALL, definition_mode="declared")
     registry.tool("request", memory.request, interactive=True, available=can_request, title="委托记忆", produces_media=False,
                   args_schema=Request, description=REQUEST, definition_mode="declared")

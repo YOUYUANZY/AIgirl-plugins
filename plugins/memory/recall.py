@@ -12,20 +12,18 @@ from .vault import LOCK, Vault, journal, period, title
 
 
 RECALL = (
-    "聊天里想不起过去的事时，可以自己翻阅日记和回顾。记忆 Agent 负责整理和写入。"
-    "问有哪些日记、周记、月记或年记时，用 {} 看目录和各类篇数，按 counts 判断有没有。"
-    "记得日期就传 date，记得事件就用 keyword 搜摘录，再按返回的 journal/ 路径读正文。"
-    "搜不到某个词不能断定没写过。旧文只作回忆材料，以后来明确的更正为准。需要逐字核对时查聊天原话。"
+    "回想往事时只读日记和回顾，记忆 Agent 负责整理写入。{} 看目录和各类篇数 counts。"
+    "keyword、date、path 每次只选一个。搜不到不代表没写过。以后续更正为准，逐字核对请查聊天原话。"
 )
 Kind = Literal["daily", "weekly", "monthly", "yearly"]
 
 
 class Recall(Record):
-    keyword: str | None = Field(None, description="搜现状和往事的具体词句，如“末班车”。文稿类别用 kind")
-    kind: Kind | None = Field(None, description="daily 日记、weekly 周记、monthly 月记、yearly 年记。只传 kind 看这类目录")
-    date: str | None = Field(None, description="YYYY-MM-DD，直接读当天日记。指定 kind 则读这天所属的回顾")
-    path: str | None = Field(None, description="照抄目录或搜索结果里的 journal/ 路径，打开该篇")
-    offset: int = Field(0, ge=0, description="续读目录或正文时沿用原参数，传返回的 next_offset 直到它为空")
+    keyword: str | None = Field(None, description="搜现状或往事摘录，如“末班车”")
+    kind: Kind | None = Field(None, description="筛选日记、周记、月记或年记，单填可看该类目录")
+    date: str | None = Field(None, description="YYYY-MM-DD，读当天日记或 kind 对应的回顾")
+    path: str | None = Field(None, description="照抄返回的 journal/ 路径读正文")
+    offset: int = Field(0, ge=0, description="续读目录或正文，沿用原参数并传 next_offset，空时结束")
 
 
 def _directory(vault: Vault, limits: Limits, kind: Kind | None, offset: int, *, missed=False):

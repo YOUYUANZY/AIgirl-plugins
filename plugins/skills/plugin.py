@@ -29,7 +29,7 @@ def conflict():
 
 
 def read(context: Context) -> Library:
-    return Library.model_validate(context.get("library") or {})
+    return Library.model_validate(context.storage.get("library") or {})
 
 
 class Skills:
@@ -60,7 +60,7 @@ class Skills:
         }
 
     def change(self, context: Context, request: Save | Target):
-        original = context.get("library")
+        original = context.storage.get("library")
         library = Library.model_validate(original or {})
         if request.revision != library.revision:
             raise conflict()
@@ -81,7 +81,7 @@ class Skills:
         limit = self.settings.max_enabled_chars
         if size > limit and size >= before:
             raise PluginError("skills_over_limit", f"启用技能共 {size} 字，超过 {limit} 字上限，请缩短或关闭部分技能", 422)
-        if not context.compare_set("library", original, library.model_dump()):
+        if not context.storage.compare_set("library", original, library.model_dump()):
             raise conflict()
         return {"id": key, "revision": library.revision, "model_calls": 0}
 
@@ -97,7 +97,7 @@ class Skills:
 
 def activate(registry: Registrar):
     skills = Skills(Settings.read(Path(__file__).parent))
-    registry.context("guides", skills.material, when={"preview": True},
+    registry.context("guides", skills.material, when={"preview": True}, event=True,
                      source=MaterialSource("技能", position="before_history"))
     registry.page_data(skills.page)
     registry.command("save", "global", skills.command(Save))

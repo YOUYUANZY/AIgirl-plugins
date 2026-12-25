@@ -36,8 +36,9 @@ function confirmAction(title, copy, label) {
 
 function clearPreview() {
   $("result").hidden = true;
-  $("reasons").replaceChildren();
+  $("details").open = false;
   $("material").textContent = "";
+  if (library) renderChoices();
 }
 
 function scope(showPersonal) {
@@ -45,6 +46,7 @@ function scope(showPersonal) {
   $("global").setAttribute("aria-pressed", String(!personal));
   $("session").setAttribute("aria-pressed", String(personal));
   $("session").disabled = !session;
+  $("session").textContent = session ? companion + " · 试算" : "当前伴侣";
   $("session").title = session ? companion : "先选择一位伴侣";
   $("personal").hidden = !personal;
   $("library").hidden = personal;
@@ -126,11 +128,18 @@ function drawRows() {
     row.setAttribute("aria-pressed", String(item.id === editor.id));
     const label = element("span", item.title, "guide-label");
     label.append(element("small", (item.original ? "内置" : "自建") + " · " + item.tools.length + " 项工具"));
-    row.append(label, element("span", item.enabled ? "开启" : "关闭", item.enabled ? "state on" : "state"));
+    row.append(label, element("span", item.enabled ? "默认开启" : "默认关闭", item.enabled ? "state on" : "state"));
     row.onclick = () => selectItem(item);
     rows.append(row);
   }
   if (!rows.childElementCount) rows.append(element("p", "没有匹配的技能", "hint"));
+}
+
+// 内置技能即使在提供方未安装时也保留可读名称，实际可用性只取工具目录和试算结果。
+const builtInTools = new Map([["voice__prepare", "准备语音"], ["stickers__search", "找表情"],
+  ["chat_history__search", "查聊天记录"], ["send_media", "发送媒体"]]);
+function toolTitle(name) {
+  return tools.get(name)?.title || builtInTools.get(name) || name;
 }
 
 function drawTools() {
@@ -155,13 +164,11 @@ function drawTools() {
     }
     if (!tool || (session && !tool.available)) {
       tag.classList.add("missing");
-      const reason = !tool ? "未在当前目录中" : tool.reason || "本轮不可用";
-      tag.title = reason;
-      tag.append(element("span", (tool?.title || name) + " · " + (tool ? "当前伴侣不可用" : "未找到")));
+      tag.append(element("span", missingTool(name)));
     } else {
-      tag.append(element("span", tool.title || name));
+      tag.append(element("span", toolTitle(name)));
     }
-    if (tool?.title && tool.title !== name) tag.append(element("code", name));
+    if (toolTitle(name) !== name) tag.append(element("code", name));
     list.append(tag);
   }
   if (!names.size) list.append(element("p", "工具目录为空，请先安装提供工具的插件。", "hint"));
@@ -180,15 +187,30 @@ function renderEditor() {
   drawRows();
 }
 
-function renderChoices() {
+function missingTool(name) {
+  const tool = tools.get(name);
+  const reason = tool ? tool.reason || "本次未提供" : $("tool-error").hidden ? "未提供" : "目录暂不可用";
+  return toolTitle(name) + " · " + reason;
+}
+
+function renderChoices(plan = null, content = "") {
   const list = $("choices");
   list.replaceChildren();
+  const offered = plan && new Set(plan.tools.map(tool => tool.tool_id));
   for (const guide of library.guides) {
     const row = element("div", null, "choice");
     const label = element("div", null, "guide-label");
     const effective = guide.choice ?? guide.enabled;
-    label.append(element("strong", guide.title), element("small",
-      "全局默认" + (guide.enabled ? "开启" : "关闭") + " · 当前" + (effective ? "开启" : "关闭")));
+    const missing = guide.tools.filter(name => offered ? !offered.has(name) : !tools.get(name)?.available);
+    const allowed = effective && library.session_chars <= library.limit;
+    const included = allowed && !missing.length && Boolean(content);
+    const status = !effective ? "已关闭" : !allowed ? "超过字数上限" :
+      missing.length ? missing.map(missingTool).join("、") :
+      !plan ? "可试算" : included ? "已带入" : "当前编排未带入";
+    const reason = element("small", (plan ? "本次试算 · " : "") + status, "condition");
+    if (included) reason.classList.add("included");
+    else if (effective && (plan || !allowed || missing.length)) reason.classList.add("missing");
+    label.append(element("strong", guide.title), element("span", "全局" + (guide.enabled ? "开" : "关"), "default"), reason);
     const select = element("select");
     select.setAttribute("aria-label", guide.title + "的启停");
     select.append(new Option("跟随全局", "inherit"), new Option("单独开启", "on"), new Option("单独关闭", "off"));
@@ -258,7 +280,6 @@ async function load(message = "", error = false, selectId = null) {
     } else {
       openEditor(data.guides.find(g => g.id === selected) ?? data.guides[0]);
     }
-    renderChoices();
     scope(personal);
     if (draft && draft.revision !== data.revision) {
       notice("全局技能已有新版本。请先复制要保留的内容，再放弃旧稿以载入新版。", true);
@@ -312,21 +333,11 @@ async function preview(current) {
   const plan = await request("turn-preview", {session_id: session, text});
   if (!current()) return;
   const content = plan.messages.filter(m => m.source === "skills.guides").map(m => m.text).join("\n");
-  const offered = new Set(plan.tools.map(t => t.tool_id));
-  const reasons = $("reasons");
-  for (const guide of library.guides) {
-    const missing = guide.tools.filter(name => !offered.has(name));
-    let status;
-    if (!(guide.choice ?? guide.enabled)) status = "未启用";
-    else if (library.session_chars > library.limit) status = "超过字数上限";
-    else if (missing.length) status = "缺少 " + missing.map(name => tools.get(name)?.title || name).join("、");
-    else status = content ? "已带入" : "当前编排未带入";
-    reasons.append(element("div", guide.title + " · " + (guide.choice === null ? "跟随全局" : "单独设置") + " · " + status));
-  }
+  renderChoices(plan, content);
+  $("empty").hidden = Boolean(content);
+  $("details").hidden = !content;
   $("material").textContent = content;
-  $("material").hidden = !content;
   $("result").hidden = false;
-  $("result").scrollIntoView({block: "nearest"});
 }
 
 $("confirm-ok").onclick = () => $("confirm").close("ok");
@@ -335,7 +346,7 @@ $("preview").onclick = () => run(preview);
 $("sample").onkeydown = event => {
   if (event.key === "Enter" && !event.isComposing) run(preview);
 };
-$("sample").oninput = clearPreview;
+$("sample").oninput = () => { if (!$("result").hidden) clearPreview(); };
 $("save").onclick = () => run(saveGlobal);
 $("delete").onclick = removeGlobal;
 $("new").onclick = () => selectItem(null);

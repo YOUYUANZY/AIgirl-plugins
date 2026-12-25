@@ -3,6 +3,7 @@ const selection = el("voice");
 const pending = new Map();
 let sequence = 0;
 let session;
+let companion;
 let generation = 0;
 let busy = false;
 let library;
@@ -129,6 +130,37 @@ function sampleMatches(sample) {
   return item && matches(sample, item, synthesis()) && sample.text === el("phrase").value.trim();
 }
 
+for (const [kind, section] of [["tts","synthesis"], ["asr","recognition"]]) {
+  el(kind+"-jump").onclick = () => {
+    el(section+"-section").scrollIntoView({block:"start"});
+    el(kind+"-model").focus({preventScroll:true});
+  };
+  el(kind+"-folder").onclick = () => {
+    el(kind).open = true;
+    el(kind).scrollIntoView({block:"start"});
+    el(kind).querySelector("summary").focus({preventScroll:true});
+  };
+}
+el("clone-link").onclick = () => {
+  el("add").open = true;
+  el("add").scrollIntoView({block:"start"});
+  el("file").focus({preventScroll:true});
+};
+
+function setupIssue(kind,item) {
+  const remote = item && cloud(item.id);
+  const details = el(kind+"-help");
+  const reason = item?.issue?.reason || "";
+  if (el(kind+"-detail").textContent !== reason) details.open = false;
+  el(kind+"-detail").textContent = reason;
+  details.hidden = !reason;
+  el(kind+"-folder").hidden = remote;
+  if (!item) return "原模型已移走，请换一个模型或重新检查。";
+  if (!item.issue) return "";
+  if (remote) return "云端服务待配置";
+  return kind === "tts" ? "本机合成缺少文件或运行环境" : "本机转写缺少模型文件";
+}
+
 function update() {
   for (const control of document.querySelectorAll("main input, main select, main textarea, main button")) {
     control.disabled = !library || busy;
@@ -137,20 +169,22 @@ function update() {
   if (!library) return;
   const item = profile("tts");
   const remote = cloud(el("tts-model").value);
-  const unavailable = "找不到原模型，请重新检查或选择其他模型。";
   const missing = item?.reference && !library.voices.some(v => v.id === selection.value && v.ready);
   el("reference-choice").hidden = !item?.reference;
-  el("resources").textContent = !item ? unavailable : missing ? "请选择有参考录音的音色，或先克隆音色。" :
-    item.issue?.reason || "";
+  selection.disabled = busy || !library.voices.some(voice => voice.ready);
+  el("clone-link").hidden = !missing;
+  el("resources").textContent = [setupIssue("tts",item), missing && "待选择参考音色"].filter(Boolean).join(" · ");
   const applied = item && matches(library.synthesis, item, synthesis());
   el("save").disabled = !session || busy || missing || !item || (item.id !== "auto" && !!item.issue) || applied;
-  el("apply-note").textContent = !session ? "请选择伴侣" : applied ? "当前伴侣已使用此配置" :
+  el("save").textContent = item?.id === "auto" && item.issue ? "仅保存音色" : "应用给" + companion;
+  el("apply-note").textContent = !session ? "请选择伴侣" :
+    applied ? item.issue || missing ? "已保存，暂时无法合成" : "已应用给" + companion :
     remote ? "保存时不调用。伴侣每次生成语音都会发送原话和参数，可能收费。" :
-    item?.id === "auto" && item.issue ? "可先绑定音色，补齐模型后才能合成。" : "仅影响当前伴侣，保存时不调用模型。";
+    item?.id === "auto" && item.issue ? "补齐模型后才能合成。" : "只影响" + companion + "，保存时不调用模型。";
   el("audition").hidden = !item;
   el("generate").disabled = busy || !item || missing || !!item?.issue || !el("phrase").value.trim();
   el("audition-note").textContent = remote ? "仅试听这段文字，确认后最多请求一次，可能收费。" :
-    "在本机合成一次，试听不会更改伴侣设置。";
+    missing || item?.issue ? "模型和音色就绪后可试听" : "可在本机试听一次，不会更改伴侣设置。";
   const sample = library.audition;
   const replayable = sampleMatches(sample);
   el("replay").hidden = !replayable || sampleId === sample.id;
@@ -160,12 +194,12 @@ function update() {
   }
   const asr = profile("asr");
   const upload = cloud(el("asr-model").value);
-  el("asr-issue").textContent = !asr ? unavailable : asr.issue?.reason || "";
+  el("asr-issue").textContent = setupIssue("asr",asr);
   el("save-asr").textContent = upload ? "保存云端参数" : "保存本机转写";
   el("save-asr").disabled = busy || !asr || (asr.id !== "auto" && !!asr.issue) ||
     unchanged(asr, options("asr"), saved("asr", asr.id));
   el("asr-note").textContent = upload ? "仅保存此服务的参数。上传前在聊天麦克风旁选择服务并授权，可能收费。克隆仍用本机。" :
-    "所有伴侣的本机录音和克隆原文共用此配置。保存时不调用模型。";
+    "所有伴侣共用本机转写。聊天录音转成文字后填入草稿，由你发送。";
 }
 function renderModel(id, model) {
   const row = el(id);
@@ -203,6 +237,7 @@ function render(data, preferred) {
   el("transcript").required = Boolean(data.models.asr.issue);
   el("transcript-hint").textContent = data.models.asr.issue ? "本机转写暂不可用，请填写原文" : "留空时本机转写，长录音会分段处理";
   selection.replaceChildren();
+  if (!data.voices.length) selection.add(new Option("还没有音色", ""));
   for (const [custom, title] of [[false, "内置音色"], [true, "克隆音色"]]) {
     const group = document.createElement("optgroup");
     group.label = title;
@@ -227,8 +262,18 @@ function render(data, preferred) {
   const voice = data.voices.find(v => v.id === active?.voice);
   const title = active && [describe("tts", active.model), active.voice && (voice?.title || "录音缺失"),
                           active.target].filter(Boolean).join(" · ");
-  el("current").textContent = session ? "当前伴侣 · " + (title || "语音已关闭") : "选择伴侣后可应用语音设置";
+  el("current").textContent = session ? title ? "已选 · " + title : "语音已关闭" : "选择伴侣后可应用语音设置";
   el("disable").hidden = !active;
+  const chosenTts = active && profile("tts",active.model);
+  const readyTts = chosenTts && !chosenTts.issue && (!chosenTts.reference || voice?.ready);
+  el("tts-title").textContent = companion + "发语音";
+  el("tts-state").textContent = !session ? "请选择伴侣" : !active ? "未开启" :
+    !readyTts ? "已选 · 待配置" : cloud(active.model) ? "已选云端 · 可试听" : "已选本机 · 可试听";
+  el("tts-state").classList.toggle("ready",Boolean(readyTts));
+  const chosenAsr = profile("asr",data.recognition.model);
+  const readyAsr = chosenAsr && !chosenAsr.issue;
+  el("asr-state").textContent = readyAsr ? "本机文件齐全" : "本机待配置";
+  el("asr-state").classList.toggle("ready",Boolean(readyAsr));
   el("asr-current").textContent = "当前本机 · " + describe("asr", data.recognition.model);
   el("phrase").maxLength = data.max_text_chars;
   if (!el("phrase").value) el("phrase").value = data.preview_text;
@@ -261,7 +306,13 @@ window.addEventListener("message", ({source, data}) => {
     if (generation && session === data.session_id) return;
     dismiss();
     session = data.session_id;
+    companion = data.session_name || "当前伴侣";
     generation++;
+    el("clone").reset();
+    resetReference();
+    el("phrase").value = "";
+    clearPlayer("player");
+    sampleId = null;
     library = null;
     run("正在读取语音设置…", async current => {
       const data = await request("harness:page-data");
@@ -344,7 +395,8 @@ function withConsent(preview, action) {
   dialog.showModal();
 }
 
-el("save").onclick = () => withConsent(false, args => save("select", args, "已应用给当前伴侣"));
+el("save").onclick = () => withConsent(false, args => save("select", args,
+  profile("tts").issue ? "音色已保存 · 补齐模型后才能合成" : "已应用给" + companion));
 
 async function playSample(sample, current) {
   const audio = await request("harness:page-data", {resource: sample.id});
@@ -424,7 +476,7 @@ el("create").onclick = () => {
       if (!current()) return;
       render(data, response.result.voice);
       el("phrase").focus();
-      return message + "。选「应用给当前伴侣」才会切换音色。";
+      return message + "。尚未切换" + companion + "的声音。";
     } catch { return message + "。音色列表暂未刷新，可重新打开语音页。"; }
   });
 };

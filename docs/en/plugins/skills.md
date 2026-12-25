@@ -2,7 +2,9 @@
 
 [简体中文](../../../plugins/skills/README.md)
 
-Skills are short instructions that help a chat model decide when and how to use its tools. The plugin comes with **Recall exact wording (回想原话)**, **Send a voice message (发送语音)**, and **Pick a sticker (挑选表情)**. It uses the host’s tool catalog, preview, and context APIs. You can install it independently of [Memory](memory.md).
+Skills are short instructions that help a chat model decide when and how to use its tools. The plugin comes with **Recall exact wording (回想原话)**, **Send a voice message (发送语音)**, and **Pick a sticker (挑选表情)**. Open **插件 → 技能**, select a companion and choose the tab with their name followed by **· 试算**. Enter a sentence and click **试算** to see which instructions reach the model.
+
+**Before upgrading to AIgirl 1.2.0**, copy custom skills and edited built-in instructions to a text file while the old plugin is still enabled. Note the required tools, global defaults and per-companion choices. Plugin API v2 does not import old host key-value settings automatically. Follow the [upgrade steps](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/install.md#upgrade-from-an-earlier-version) to disable old plugins, restart, update the app and install and enable the new plugin. Restore your text and choices from the saved notes.
 
 ## Edit a global skill
 
@@ -20,7 +22,7 @@ The desktop window keeps one unsaved global draft while you switch pages or comp
 
 ## Choose skills for a companion
 
-Select a companion and switch to **Current companion (当前伴侣)**. Each choice saves immediately, leaving your global draft untouched.
+Select a companion and switch to the tab labeled with the companion’s name and **· 试算**. Each choice saves immediately, leaving your global draft untouched.
 
 | Choice | Global default on | Global default off |
 | --- | --- | --- |
@@ -30,7 +32,7 @@ Select a companion and switch to **Current companion (当前伴侣)**. Each choi
 
 Existing and new companions start by following the global setting. Explicit choices persist even if they match today’s default. Select **Follow global setting (跟随全局)** to remove an override.
 
-Under **Preview saved settings (预览已保存效果)**, enter a sample message and click **Preview (预览)**. The preview uses the current companion, chat mode, role, and preset. It shows the saved skill text the model would see or explains why it was omitted. It sends no chat message. At runtime, if a required tool fails to load and is removed, its skill is omitted too.
+Enter a sample message and click **试算**. Expand **查看本次带入的技能原文** to read the included text. The preview uses the current companion, chat mode, role, and preset. It shows the saved skill text the model would see or explains why it was omitted. It sends no chat message. At runtime, if a required tool fails to load and is removed, its skill is omitted too.
 
 ## When a skill appears
 
@@ -44,30 +46,20 @@ All required functions must be available in the current turn. Enabling a skill l
 
 The model receives the instructions as text. The plugin does not execute scripts or open files mentioned in the text. Keep secrets out of skills. Whether the model follows the guidance depends on the conversation and the model’s capabilities.
 
+**Proactive conversations (experimental)** also check the tools you authorized for each task. Allowing voice preparation without media delivery leaves out the voice instructions.
+
 By default, AIgirl groups eligible skills into one block before the chat history. Presets can collect them in a pre-history slot or place or disable the **Skills (技能)** source, `skills.guides`, separately. A preset that omits this source sends no skills.
 
 AIgirl reads saved skills when it first assembles a reply. A change saved while it waits for consecutive messages can affect that batch. Once the first step has been assembled, interruptions and later steps in that reply keep the same version.
 
 ## Limits and cost
 
-Installing, editing, previewing, and assembling skills make no extra model calls. Skill text counts toward input tokens on every request that includes it and may add to the cost. Follow-up steps after a tool call are billed normally. The usual logging and history rules apply to model inputs and published messages.
+Skill text counts toward input tokens on every request that includes it and may add to the cost. Follow-up steps after a tool call are billed normally. The usual logging and history rules apply to model inputs and published messages.
 
 In [config.toml](../../../plugins/skills/config.toml), `max_enabled_chars` defaults to 1,600 characters, including headings, function names, text, and separators. Every enabled skill counts toward this editing limit, even if a required tool is temporarily unavailable. Saving checks the combination for the scope you are editing, either global defaults or the current companion.
 
 If a global edit, plugin update, or lower limit puts one companion over the cap, AIgirl leaves skills out of that companion’s requests. Chat still works. You can shorten the text or disable skills in stages. The instructions return once the total is within the limit.
 
-## Install and store settings
+## Where settings are saved
 
-The global library and companion settings follow **Settings → Appearance (设置 → 外观)**. Keep the host and plugin up to date together. The host discovers this plugin when run from source. In the installed app, select its ZIP under **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)** and restart. To build it, run this PowerShell command from the project root.
-
-```powershell
-New-Item -ItemType Directory -Force -Path runtime/plugin-packages | Out-Null
-Push-Location plugins/skills
-try {
-    python -m zipfile -c ../../runtime/plugin-packages/skills-1.0.1.zip plugin.json plugin.py guides.py config.toml guides ui
-} finally {
-    Pop-Location
-}
-```
-
-The plugin stores global definitions, built-in edits, and per-companion switches in its private host keys. Disabling the plugin stops it supplying instructions. Uninstalling the ZIP preserves the configuration for a reinstall with the same ID. Permanently deleting a companion follows the host’s retention rules. A new companion does not inherit the previous companion’s overrides.
+The plugin stores global definitions, built-in edits, and per-companion switches in the `library` key in `plugin_files/skills/settings.sqlite3`. Disabling the plugin stops it supplying instructions. Uninstalling the ZIP preserves the configuration for a reinstall with the same ID. Permanently deleting a companion follows the host’s retention rules. A new companion does not inherit the previous companion’s overrides.

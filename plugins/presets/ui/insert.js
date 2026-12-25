@@ -142,6 +142,12 @@ function openInsert(input, language, output, owner) {
     byId("insert-source").textContent = selected ? [selected.source || selected.read?.id, selected.type].filter(Boolean).join(" · ")
       : library.bindings.error || "没有匹配项";
     byId("insert-example").textContent = snippet;
+    const guide = byId("insert-source-guide");
+    guide.replaceChildren();
+    if (selected?.material) {
+      guide.append(sourceGuide(selected.material),
+        node("p", "「插入引用」会添加或启用独立条目，保留当前正文。", "muted"));
+    }
     byId("insert-dependency").replaceChildren();
     if (dep) {
       const select = node("select");
@@ -205,6 +211,7 @@ function openInsert(input, language, output, owner) {
     if (e.key === "Enter") { e.preventDefault(); commit(); }
   };
   byId("insert-close").onclick = () => dialog.close();
+  dialog.onclose = () => byId("insert-source-guide").replaceChildren();
   search.value = "";
   filter();
   dialog.showModal();

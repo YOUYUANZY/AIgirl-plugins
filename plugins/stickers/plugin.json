@@ -1,21 +1,27 @@
 {
   "id": "stickers",
   "title": "表情",
-  "version": "1.2.3",
-  "host_api": 1,
+  "version": "1.4.0",
+  "help": {
+    "description": "聊天点笑脸选图，也可以给表情加私梗。",
+    "usage": "首次点「导入第一张」，保存到图库后选图。点「选梗」可指定这次的含义。选图只修改草稿，按发送键才发出。",
+    "example": "把一张星空图的含义设成「想你了，来窗边」，只让小满知道这个梗。"
+  },
+  "host_api": 2,
   "requires": [
     "page",
     "page_data",
     "image_library",
     "candidate_images",
     "command",
-    "plugin_paths",
+    "plugin_storage",
     "event",
     "history",
     "tool",
     "media",
     "tool_definitions",
-    "interactive_reply"
+    "interactive_reply",
+    "event_turn"
   ],
   "backend": "plugin.py",
   "frontend": "index.html"

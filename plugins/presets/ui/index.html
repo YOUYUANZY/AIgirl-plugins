@@ -5,52 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>预设</title>
   <link rel="stylesheet" href="/native/ui/theme.css">
+  <link rel="stylesheet" href="/native/ui/lucide.css">
   <script src="/native/ui/theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="insert.js" defer></script>
+  <script src="arrangement.js" defer></script>
   <script src="app.js" defer></script>
   <link rel="stylesheet" href="/native/ui/expand-field.css">
   <script defer src="/native/ui/expand-field.js"></script>
 </head>
 <body>
   <main>
-    <header class="bar">
-      <label>共享预设<select id="presets"></select></label>
-      <div class="actions">
-        <button id="new" type="button">新建</button>
+    <header id="toolbar">
+      <div class="bar">
+        <div class="library">
+          <select id="presets" aria-label="预设库"></select>
+          <p id="active" class="muted"></p>
+          <p id="references" class="muted"></p>
+        </div>
+        <div class="actions">
+          <span id="state" role="status"></span>
+          <button id="save" type="button">仅保存</button>
+          <button id="save-apply" class="primary" type="button"></button>
+          <button id="apply" class="primary" type="button"></button>
+          <button id="options" type="button" aria-label="更多预设操作" popovertarget="library-actions">•••</button>
+        </div>
+      </div>
+      <div id="library-actions" popover>
+        <button id="save-shared" type="button" hidden>更新共享原件…</button>
+        <button id="discard" type="button" hidden>放弃修改…</button>
+        <button id="new" type="button">空白新建</button>
+        <button id="new-daily" type="button" disabled>日常相处示例</button>
         <button id="new-st" type="button">新建 ST 布局</button>
         <button id="duplicate" type="button">复制</button>
         <label class="file-button">导入 JSON<input id="import" type="file" accept=".json,application/json"></label>
         <button id="export" type="button">导出 JSON</button>
         <button id="export-st" type="button" hidden>导出 ST</button>
+        <button id="delete" class="danger" type="button">删除…</button>
+      </div>
+      <div id="resume" class="actions"></div>
+      <p id="notice" role="status" aria-live="polite"></p>
+      <div class="switch-view" hidden>
+        <button id="edit-tab" type="button" aria-pressed="true">编排</button>
+        <button id="preview-tab" type="button" aria-pressed="false">预览</button>
       </div>
     </header>
-    <p id="notice" role="status" aria-live="polite"></p>
-    <section id="editor" hidden aria-labelledby="editor-title">
-      <div class="bar heading">
-        <div><h1 id="editor-title">编辑预设</h1><p id="references" class="muted"></p></div>
-        <div class="actions">
-          <button id="save" class="primary" type="button">保存预设</button>
-          <button id="apply" type="button">应用到当前伴侣</button>
-          <button id="discard" type="button" hidden>放弃修改</button>
-          <button id="delete" class="danger" type="button">删除…</button>
-        </div>
+    <section id="start" class="panel" hidden>
+      <h1>选择相处方式</h1>
+      <div id="starter-list"></div>
+      <div class="actions">
+        <button type="button" class="primary" id="start-daily">从日常相处示例开始</button>
+        <button type="button" id="start-new">空白新建</button>
       </div>
-      <p id="active" class="muted"></p>
+    </section>
+    <section id="editor" hidden aria-label="编辑预设">
+      <section class="panel layout">
       <form id="fields">
-        <div class="preset-fields">
-          <label>预设名称<input id="name" required></label>
-          <label>即时回复发送方式<select id="reply-delivery"><option value="auto">允许正文直接发送</option><option value="tools">通过工具发送</option></select></label>
-          <label>总上下文上限（Token）<input id="window-limit" type="number" step="1" min="1" placeholder="跟随所选模型的最大窗口"></label>
-        </div>
         <div class="bar heading">
-          <h2>输入编排</h2>
+          <h1>输入编排</h1>
+          <button id="add" type="button" aria-expanded="false" aria-controls="add-controls">＋ 添加条目</button>
+        </div>
+        <label id="name-label">预设名称<input id="name" required></label>
+        <div id="add-controls" hidden>
           <div class="actions">
-            <select id="block-choice" aria-label="条目类型"></select>
-            <button id="add-block" type="button">添加条目</button>
+            <select id="block-choice" aria-label="条目类型" aria-controls="choice-source"></select>
+            <button id="add-block" type="button" class="primary">添加</button>
           </div>
+        <div id="choice-source"></div>
         </div>
         <ol id="blocks"></ol>
+        <details id="preset-settings">
+          <summary>预设名称与发送设置</summary>
+          <div class="preset-fields">
+            <label>即时回复发送方式<select id="reply-delivery"><option value="auto">允许正文直接发送</option><option value="tools">通过工具发送</option></select></label>
+            <label>总上下文上限（Token）<input id="window-limit" type="number" step="1" min="1" placeholder="跟随所选模型的最大窗口"></label>
+          </div>
+        </details>
         <div id="st-layout" hidden></div>
         <details id="st-settings" hidden>
           <summary>ST 编排设置与正则</summary>
@@ -77,13 +107,22 @@
         <textarea id="current-variables" rows="4" spellcheck="false" disabled></textarea>
         <button id="save-variables" type="button" disabled>保存变量</button>
       </details>
-      <section class="preview" aria-labelledby="preview-title">
-        <h2 id="preview-title">请求预览</h2>
+      </section>
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="bar heading"><h2 id="preview-title">本轮预览</h2><span class="muted">不调用模型</span></div>
         <div class="field-caption"><label for="sample">样例消息</label><expand-field for="sample" label="样例消息"></expand-field></div>
-        <textarea id="sample" rows="2"></textarea>
-        <button id="preview" type="button">预览请求</button>
-        <p id="preview-status" class="muted" role="status"></p>
-        <ol id="preview-list"></ol>
+        <textarea id="sample" rows="2" placeholder="例如，还记得周六的安排吗？" aria-describedby="preview-error"></textarea>
+        <p id="preview-error" role="alert" class="danger"></p>
+        <div class="bar">
+          <span id="preview-hint" class="muted" role="status"></span>
+          <button id="preview" type="button">预览请求</button>
+        </div>
+        <ol id="outline"></ol>
+        <details id="full-preview" hidden>
+          <summary>完整请求与用量明细</summary>
+          <p id="preview-status" class="muted"></p>
+          <ol id="preview-list"></ol>
+        </details>
       </section>
     </section>
   </main>
@@ -92,6 +131,7 @@
     <input id="insert-search" type="search" aria-label="查找可用内容" placeholder="搜索名称、字段或函数" autofocus>
     <select id="insert-results" size="8" aria-label="可用内容"></select>
     <p id="insert-source" class="muted"></p>
+    <div id="insert-source-guide"></div>
     <code id="insert-example"></code>
     <pre id="insert-value" role="status"></pre>
     <div id="insert-dependency" class="actions"></div>

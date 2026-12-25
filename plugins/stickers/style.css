@@ -82,12 +82,40 @@ legend { padding: 0 0 5px; }
 details { margin: 10px 0 0; }
 summary { cursor: pointer; padding: 8px 0; }
 #detail > details { border-top: 1px solid var(--line); padding-top: 5px; }
-#preferences .check { padding: 4px 0 8px; }
+#preferences .check { padding: 4px 0; }
+.instant {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  border-bottom: 1px solid var(--line); padding: 10px 0 14px;
+}
+.instant small { color: var(--muted); overflow-wrap: anywhere; }
+.instant label { color: inherit; cursor: pointer; }
+.instant input {
+  appearance: none; display: inline-block; width: 37px; padding: 3px; border-radius: 14px;
+  background: var(--line); cursor: pointer;
+}
+.instant input::before { content: ""; display: block; width: 15px; height: 15px; border-radius: 50%; background: var(--ui-text); }
+.instant input:checked { background: var(--ui-fill); }
+.instant input:checked::before { margin-left: auto; background: var(--ui-on-fill); }
+.instant input:disabled { opacity: .55; cursor: wait; }
+.summary-pair { display: flex; flex-wrap: wrap; margin-block: 14px; gap: 10px; }
+.summary-pair > div { min-width: 0; flex: 1 1 160px; display: grid; gap: 2px; align-content: start; }
+.summary-pair span { color: var(--muted); font-size: 13px; }
+.summary-pair strong { font-weight: 500; overflow-wrap: anywhere; }
+.edit-state, .tile > small { font-size: 13px; color: var(--ui-warning, #ffd3a8); }
+.edit-state:not(:empty) { margin-left: 8px; }
+.tile > small { display: block; margin: 0 10px 7px; }
+#detail, #preferences, #tools { overflow-wrap: anywhere; }
+#editor .toolbar #remove { margin-left: auto; color: var(--ui-danger, #ffbab5); }
 .item-card { display: grid; grid-template-columns: minmax(90px, 35%) minmax(0,1fr); gap: 15px; align-items: center; }
 #preview { max-width: 100%; max-height: 180px; justify-self: center; }
 #published { max-width: 75px; max-height: 65px; }
-#readings label { display:block; padding: 4px 0; overflow-wrap: anywhere; }
-#readings input { margin-right: 6px; }
+#readings label {
+  display: flex; gap: 8px; align-items: baseline; padding: 7px 9px; border-radius: 9px;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+#readings label:has(:checked) { background: var(--ui-active); color: var(--ui-text); }
+#readings small { display: block; font-size: 13px; color: var(--muted); }
+#readings input { flex-shrink: 0; }
 #choose { margin-top: 8px; }
 dialog { width: min(440px,90vw); color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--ui-shadow, none); }
 dialog::backdrop { background: var(--ui-scrim, #080b12bd); }
@@ -98,6 +126,8 @@ button:disabled {
   font-weight: 400; cursor: not-allowed;
 }
 @media (max-width: 520px) {
+  .item-card { grid-template-columns: minmax(0,1fr); padding: 10px; }
+  #preview { max-height: 108px; }
   .filters { align-items: stretch; flex-direction: column; gap: 8px; }
   .segmented { align-self: start; }
   #grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(99px,100%), 1fr)); }

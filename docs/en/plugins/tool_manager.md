@@ -2,27 +2,19 @@
 
 [简体中文](../../../plugins/tool_manager/README.md)
 
-Open **Plugins → Tool Manager (插件 → 工具管理)**. At the top, choose whether to edit the global defaults or the current companion. Use the selector on the right to preview a chat mode.
+To let a companion search chat history while preventing voice replies, open **插件 → 工具管理**, select **当前伴侣**, allow **查聊天记录** and turn off **准备语音**. You can still dictate a message, preview a voice and play earlier recordings.
 
-The switch next to each tool controls whether the chat model can call it. For example, turning off **Send media (发送媒体)** also removes **Prepare voice (准备语音)** from interactive replies because the latter depends on it. You can still transcribe recordings, preview voices, and play past messages.
+## Set permissions
 
-## Edit and preview tools
+1. Choose global defaults (**全局默认**) or the current companion (**当前伴侣**). The companion can inherit the default (**跟随全局**), allow (**允许**) or disable (**关闭**) a tool. The upper-right selector changes the chat mode used for preview.
+2. Check availability in the list. An allowed tool still needs its dependencies. For example, disabling **发送媒体** also removes **准备语音** from interactive replies. **执行时确认** means availability depends on loading the tool at runtime.
+3. Choose **预览变更** to see direct edits and their effects on other tools. The preview estimates tokens for tool definitions alone and then with the interactive chat instructions.
+4. Click **保存** to save all edits in the current scope. The next new reply uses them. Leaving the page in the same window preserves the draft. If another window saved changes, click **重新比对** first.
 
-1. Select a tool to edit its description for the model. Under **Parameter descriptions (参数说明)** you can change how the model sees the published parameters. The tool provider controls parameter types, required fields, and validation.
-2. Click **Expand (展开)** beside a description, parameter help, or the JSON declaration for a larger editor. Collapsing the editor preserves the draft.
-3. Choose **Preview changes (预览变更)** to see the tools the selected companion will get, your direct edits, and any changes caused by dependencies. The page explains when no media source is available. It estimates tokens locally for tool declarations alone and again with the active interactive chat instructions included.
-4. Click **Save N changes (保存 N 项)** to save all edits in the selected scope together. Changes take effect with the next new reply. To see the definitions used for an earlier reply, open **Selected tools (选定工具)** in its [run log](logs.md).
+## Edit the descriptions shown to the model
 
-You can leave the page and return to your draft in the same desktop window. Use **Discard draft (放弃草稿)** to start over. If another copy of the page or an HTTP client has saved a newer revision, compare the changes again before saving.
+Select a tool to edit its description. Expand **参数说明** to edit public parameter descriptions. The provider still defines types, required fields and runtime checks. Use **展开** for a larger editor or to inspect the declaration. Collapsing keeps your draft.
 
-## Inheritance and installation
+A companion can override individual global fields. Restoring inheritance picks up the latest parent values. AIgirl continues enforcing saved settings if you remove or disable this management page. You can clear overrides for tools whose providers have stopped. Permanently deleting a companion removes that companion’s tool settings.
 
-Each companion can override individual fields in the global defaults. Restoring inheritance picks up the current parent value. The host keeps applying saved choices when you disable or remove the management page. If a plugin stops running, you can still inspect and clear its saved overrides. Deleting a companion also deletes its tool settings. Editing, previewing, and restoring settings make no model calls.
-
-The tool list, declaration editor, and preview follow the theme and accent color in **Settings → Appearance (设置 → 外观)**. Keep the plugin and host up to date together. The host needs `tool_catalog` and `tool_config`.
-
-Install the ZIP under **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)**, then restart AIgirl. To build the ZIP, run this command in `plugins/tool_manager/`.
-
-```powershell
-python -m zipfile -c ../../runtime/plugin-packages/tool_manager-1.0.4.zip plugin.json ui
-```
+To check which definitions were active for an earlier reply, open **运行日志** and find **选定工具** in that operation.

@@ -1,7 +1,6 @@
 """把宿主素材映射到 ST 与 EJS 的本轮输入，并收集变量写集。"""
 
 from copy import deepcopy
-from datetime import datetime
 import json
 from time import monotonic
 
@@ -16,7 +15,7 @@ CURRENT_INPUT = "__current_input__"
 
 
 def exchange_state(context, variables):
-    before = context.get(VARIABLES)
+    before = context.storage.get(VARIABLES)
     current = before or {"local": {}, "global": {}}
     stored = {"local": current["local"].get(context.session_id, {}), "global": current["global"]}
     initial = {scope: {**variables.get(scope, {}), **stored[scope]} for scope in stored}
@@ -32,26 +31,19 @@ def variable_update(context, before, initial, output):
     return PolicyState(VARIABLES, before, updated)
 
 
-def time_gap(start, end):
-    if start is None or end is None:
-        return None
-    delta = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
-    return int(delta) if delta >= 0 else None
-
-
 def script_context(context, inputs, mode, dependencies):
     turn = context.turn
     def message(row):
         return {**row, "sequence": row["seq"], "mode": mode, "body": row["content"]}
     history = [message(row) for row in context.read_facts({"id": "host.history", "version": 1})["value"]]
-    current = {**message(context.read_facts({"id": "host.current_input", "version": 1})["value"]), "is_current": True}
-    current["published_id"], current["published_seq"] = current["id"], current["seq"]
-    current["id"] = CURRENT_INPUT
-    if current["seq"] is None:
-        current["seq"] = current["sequence"] = history[-1]["seq"] + 1 if history else 1
-    latest = history[-1]["created_at"] if history else None
-    latest_user = next((item["created_at"] for item in reversed(history) if item["role"] == "user"), None)
-    now = datetime.fromisoformat(context.read_facts({"id": "host.now", "version": 1})["value"]).astimezone()
+    cause = context.read_facts({"id": "host.trigger", "version": 1})["value"]
+    current = None
+    if cause["kind"] == "normal":
+        current = {**message(context.read_facts({"id": "host.current_input", "version": 1})["value"]), "is_current": True}
+        current["published_id"], current["published_seq"] = current["id"], current["seq"]
+        current["id"] = CURRENT_INPUT
+        if current["seq"] is None:
+            current["seq"] = current["sequence"] = history[-1]["seq"] + 1 if history else 1
     description = "\n".join(item.text for item in inputs if item.kind == "role" and item.text)
     companion = {"id": context.session_id, "name": context.companion_name or "伴侣",
                  "description": description, "system_prompt": description}
@@ -62,10 +54,9 @@ def script_context(context, inputs, mode, dependencies):
         "facts": {d.id: context.read_facts({"id": d.id, "version": d.version}) for d in dependencies},
         "persona": {}, "character_card": {}, "companion": companion,
         "user": {"name": "用户"}, "profile": {}, "mode": mode, "model": turn.model_id,
-        "now": turn.now, "local_now": now.isoformat(), "timezone": now.tzname(), "trigger": "normal",
-        "time_context": {"last_user_at": latest_user, "last_message_at": latest,
-                         "since_last_user_seconds": time_gap(latest_user, turn.input_created_at),
-                         "since_last_message_seconds": time_gap(latest, turn.input_created_at)},
+        "now": turn.now, "local_now": cause["local_now"], "timezone": cause["timezone"], "trigger": cause["kind"],
+        "time_context": {key: cause[key] for key in ("last_user_at", "last_message_at",
+                         "since_last_user_seconds", "since_last_message_seconds")},
     }
 
 
@@ -95,8 +86,7 @@ class PresetCompilation:
         self.deadline = monotonic() + runtime.timeout_seconds
 
     def check_cancelled(self):
-        if self.context.operation_id and self.context.cancel_requested:
-            raise PluginError("operation_cancelled", "已停止编译预设", 409)
+        self.context.check_cancelled("已停止编译预设")
 
     def evaluate(self, action, payload, title):
         self.check_cancelled()
@@ -128,7 +118,9 @@ class PresetCompilation:
     def st_layout(self, document, mode):
         rules = document["regex_scripts"]
         if rules:
-            flow = self.data["history"] + [self.data["current_input"]]
+            flow = list(self.data["history"])
+            if self.data["current_input"]:
+                flow.append(self.data["current_input"])
             items = [{"text": row["content"], "placement": 1 if row["role"] == "user" else 2,
                       "depth": len(flow) - index - 1, "is_prompt": True, "is_markdown": False, "is_edit": False}
                      for index, row in enumerate(flow)]

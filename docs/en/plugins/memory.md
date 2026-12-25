@@ -2,28 +2,33 @@
 
 [简体中文](../../../plugins/memory/README.md)
 
-Select a companion in the sidebar. Open **Plugins → Memory → Memory settings → Run settings (插件 → 记忆 → 记忆设置 → 运行设置)**. Turn on **Use memory for this companion (这位伴侣使用记忆)** and save.
+Select a companion in the sidebar, open **插件 → 记忆** and click **开启这位伴侣的记忆**. Each companion has a separate library with memory off by default. Start by writing a short note, such as “I prefer weak tea.” You can choose an organizing model later.
 
-Memory starts off for every companion. Once enabled, you can write and search documents and include a short memory note in chat. On first use, the plugin fixes the library’s calendar to your computer’s current UTC offset. Automatic processing starts with messages after that point. To include earlier conversations, use [History processing (历史整理)](#backfill-or-rebuild-from-chat-history).
+## Save a line from chat
 
-The library, editor, and settings follow the theme and accent color in **Settings → Appearance (设置 → 外观)**. Keep the host and plugin up to date together on installed copies.
+1. Beside a message, choose **更多操作 → 选作记忆依据**. Selecting again replaces your previous choice. If you enabled memory from here, return to chat and click **重新选择**.
+2. Choose **打开记忆 → 追加到常驻草稿** to append the original message to the standing note draft. If the line is already there, the editor selects it instead of adding it again.
+3. Edit the text and click **保存文稿**. The top of the page shows whether the current chat preview includes the standing note. Drafts are separate for each companion and disappear when you close or reload the window.
+
+A standing note is a short document the chat model can use for context. If you want the organizing model to summarize the selected message, use **核对所选消息**, review the text, model and cost, then submit.
+
+**A cloud model may receive the companion’s messages and documents and charge for processing.** Check **整理记录** for the operation ID, result and charges. See [Steps and charges](#steps-and-charges).
 
 ## What you can do
 
 | Task | How it works |
 | --- | --- |
-| Write, read, and search | Select a document on the left to edit it as UTF-8 Markdown. Search by phrase, filename, or date. Reading, editing, and previewing make no model requests. This window keeps separate drafts for each companion. Closing or refreshing it clears unsaved drafts. |
+| Write, read, and search | Select a document on the left to edit it as UTF-8 Markdown. Search by phrase, filename, or date. Notes in **约定与后续** stay in the library. To schedule contact, use [Proactive conversations (experimental)](proactive.md). |
 | Include a note in chat | The `memory.resident` source provides a short standing note before the chat history. Your preset determines whether the model gets it. Check the current preview. The default body limit is about 4,000 tokens, plus a short introduction and message formatting. Each request that includes the note uses input tokens. If an external edit takes it over the limit, AIgirl pauses inclusion and shows a warning. |
 | Ask about the past | **Recall experiences (回想经历)** lets your companion browse daily, weekly, monthly, and yearly journals, read by date, or search before opening an entry. Use [Search chat history](chat_history.md) to check exact wording. |
 | Ask your companion to remember or correct something | In [Model Manager (模型管理)](model_manager.md), assign a model with tool support to **Organize memories (记忆整理)**. Allow delegation in this companion’s settings. In interactive chat, `memory__request` uses the most recent user statement it can verify in the current step. It reports what was actually saved. Without reliable evidence, nothing is written. |
-| Choose messages yourself | **More actions → Use as memory evidence (更多操作 → 选作记忆依据)** only saves the selection. Review it in **Manual processing (手动整理)** and submit **Remember selected messages (记住已选的消息)** to call the organizing model. |
 | Process one day or refresh the standing note | Choose a day or rebuild the standing note under **Manual processing (手动整理)**. A selected day includes published messages from before memory was enabled and while it was off. Selecting the same day again picks up where you left off. With no new messages, the task skips that day. |
 | Process several batches | In **History processing (历史整理)**, choose **Backfill history (补写历史)** or **Rebuild (重新整理)**. Preview the range and maximum model calls before confirming. Pause, resume, or end the job on the Memory page. |
-| Switch libraries | Use **Library management (文库管理)** to reset memory or restore the previous edition. Only one previous edition is retained. Switching makes no model calls. |
+| Switch libraries | Use **Library management (文库管理)** to reset memory or restore the previous edition. Only one previous edition is retained. |
 
 ### Automatic processing
 
-Turn on automatic processing separately. It runs only while AIgirl is open. The plugin checks at startup and at scheduled times, giving chat priority.
+Enable automatic processing separately under **记忆设置 → 运行设置**. The first time you enable memory, the library fixes its calendar to the computer’s current UTC offset. Automatic processing starts with messages after that point. To include earlier conversations, use [History processing](#backfill-or-rebuild-from-chat-history). It runs only while AIgirl is open. The plugin checks at startup and at scheduled times, giving chat priority.
 
 - Daily journals become eligible at 04:00 the next day. Weekly reviews use ISO weeks. Monthly reviews use calendar months. Yearly reviews draw from monthly entries.
 - Completed lower-level entries determine when a broader review is due.
@@ -34,6 +39,8 @@ To stop one task, request a stop under **Processing history (整理记录)**. If
 Pausing automatic processing keeps the backlog. Turning off memory for a companion suspends context, tools, and jobs. You can still read the library. When you turn memory back on, automatic processing skips the messages sent while it was off. Choose again whether to allow delegation and automatic processing.
 
 Disabling or uninstalling the plugin takes effect after restart. Deleting a companion leaves the plugin’s private library in place. A new companion with the same name does not inherit it.
+
+In **Proactive conversations (experimental)**, the preset can include a standing note. The companion can also search the library if you allow **回想经历** for that task. Without a new user message, **委托记忆** is unavailable. System events stay out of the chat timeline.
 
 ## How companions browse journals
 
@@ -88,7 +95,7 @@ You can restore each built-in instruction independently. Unmodified instructions
 
 Choose a task under **Preview (预览)** to see the draft system instructions in execution order. The final [result protocol](../../../plugins/memory/skills/protocol.md) is read-only. It defines how to skip, request clarification, report failure, and suggest a refresh. At runtime, the model also gets the specific task, available tools, read and write scope, and material it requests.
 
-**Save settings (保存设置)** saves all edits for the current companion together. Editing, previewing, restoring, and saving make no model calls. First-time activation uses the timeline as it stands at that point. Changing prompts or step limits leaves past entries intact.
+**Save settings (保存设置)** saves all edits for the current companion together. First-time activation uses the timeline as it stands at that point. Changing prompts or step limits leaves past entries intact.
 
 ### How the built-in instructions choose what to remember
 
@@ -129,7 +136,7 @@ Assign a tool-capable model to **Organize memories (记忆整理)**. Save or dis
 
 1. Choose **All history (全部历史)** or **Date range (指定日期)**. Both dates are inclusive and the end date cannot be later than today. Both modes can use published messages from before activation and while memory was off. The preview fixes the last included message. Processing and follow-up lookups respect the chosen range.
 2. Daily processing writes journal entries and current notes first. Weekly, monthly, and yearly reviews and the standing note are selected by default. Clear any you do not need. Review scheduling follows the dates of unprocessed messages. The plugin skips reviews with no supporting entries. Yearly reviews use only monthly entries, so clearing monthly reviews during a rebuild also clears yearly reviews. If there are no messages to process, the library stays unchanged.
-3. Click **Preview plan (预览计划)**. Check the companion, dates, message count, daily batches, task count, model, and call limit. The plan counts messages without timestamps separately. Messages that cannot be assigned to a day are skipped. Previewing is free. Once confirmed, tasks run and accrue charges individually, even if you leave the Memory page.
+3. Click **Preview plan (预览计划)**. Check the companion, dates, message count, daily batches, task count, model, and call limit. The plan counts messages without timestamps separately. Messages that cannot be assigned to a day are skipped. Once confirmed, tasks run and accrue charges individually, even if you leave the Memory page.
 4. In the progress panel, choose **Pause (暂停)** to keep the remaining plan. After a failure, interruption, or change in memory settings or visible model details, choose **Continue (继续)** to review the model and remaining call limit. Committed work stays in place. Unfinished tasks run again. A budget change can regroup pending messages. Requests already sent may still incur charges.
 
 **Choose Pause if you want to pick up where you left off.** After pausing, **End (结束)** keeps committed results and discards the rest of the plan. If the diary batches have already finished, another backfill may find no outstanding messages and leave unfinished reviews unwritten.
@@ -149,7 +156,7 @@ You can read the library while a history job is running or paused. Wait until it
 
 **Restore previous edition (恢复上版)** swaps the two libraries and their progress. You can switch back again. Both editions skip chats from periods when memory was disabled during automatic processing.
 
-Switching leaves chat history, model assignments, switches, budgets, prompts, skills, and the automatic quota already used unchanged. It makes no model calls. If automatic processing is enabled, it can continue from the current progress within the remaining quota.
+Switching leaves chat history, model assignments, switches, budgets, prompts, skills, and the automatic quota already used unchanged. If automatic processing is enabled, it can continue from the current progress within the remaining quota.
 
 ## Steps and charges
 
@@ -190,7 +197,7 @@ Use `[原话](message:消息ID)` with the actual message ID to create a jump but
 
 ## Plugin commands
 
-The page submits private commands through the [host message bridge](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/sdk/README.md). The `mark` command targets a message. Other commands target the current companion. Use `configure` to save settings, with `batch_tokens` as the message budget per batch. Use `save` for documents and `organize`, `stop`, or `resume` for one-off or automatic tasks.
+The page submits private commands through the [host message bridge](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/sdk/pages.md). The `mark` command targets a message. Other commands target the current companion. Use `configure` to save settings, with `batch_tokens` as the message budget per batch. Use `save` for documents and `organize`, `stop`, or `resume` for one-off or automatic tasks.
 
 | Command | Parameters and result |
 | --- | --- |
@@ -199,17 +206,3 @@ The page submits private commands through the [host message bridge](https://gith
 | `control` | Pass `replay.id` as `id`, the page’s `revision`, `model.model_id` as `model_id`, and `action` set to `pause`, `continue`, or `finish`. When resuming, include the `confirmation` returned by `plan`. |
 
 Page data identifies the current and previous editions as `edition` and `backup`. The fields `replay` and `last_replay` show the active and most recently ended plans. Starting an empty plan returns `memory_empty`. A task conflict returns `memory_busy`. An expired confirmation returns `memory_approval_changed`. If a successful switch returns a `warning`, check for files left behind by the replaced edition as directed.
-
-## Build and install
-
-The host discovers the plugin when running from source. In an installed desktop app, select its ZIP under **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)** and restart AIgirl. Run the following in PowerShell from the project root to build a standalone ZIP.
-
-```powershell
-New-Item -ItemType Directory -Force -Path runtime/plugin-packages | Out-Null
-Push-Location plugins/memory
-try {
-    python -B -m zipfile -c ../../runtime/plugin-packages/memory-1.3.1.zip plugin.json plugin.py recall.py vault.py versions.py history.py replay.py schedule.py tools.py settings.py organizer.py config.toml README.md skills ui
-} finally {
-    Pop-Location
-}
-```

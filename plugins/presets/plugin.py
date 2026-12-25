@@ -149,7 +149,12 @@ def checked(schema, value):
 
 
 def library(context):
-    return context.get("library") or {}
+    return context.storage.get("library") or {}
+
+
+def commit_library(context, original, records):
+    if not context.storage.compare_set("library", original, records):
+        raise PluginError("preset_conflict", "预设库已更新，请重新读取后再操作", 409)
 
 
 def current(records, identifier, revision):
@@ -163,25 +168,34 @@ def current(records, identifier, revision):
 
 def save(context, arguments):
     request = checked(Save, arguments)
-    records = library(context)
+    original = context.storage.get("library")
+    records = dict(original or {})
     identifier = request.id.hex if request.id else uuid4().hex
     revision = current(records, identifier, request.revision)["revision"] + 1 if request.id else 1
     records[identifier] = {"id": identifier, "revision": revision, "preset": request.preset.model_dump(mode="json")}
-    context.set("library", records)
+    commit_library(context, original, records)
     return {"id": identifier, "revision": revision, "model_calls": 0}
 
 
 def delete(context, arguments):
     request = checked(Delete, arguments)
-    records = library(context)
+    original = context.storage.get("library")
+    records = dict(original or {})
     identifier = request.id.hex
     current(records, identifier, request.revision)
     references = context.turn_policy_references("preset", identifier)
     if references:
         raise PluginError("preset_in_use", "预设正在使用，请先切换伴侣的编排", 409)
     del records[identifier]
-    context.set("library", records)
+    commit_library(context, original, records)
     return {"id": identifier, "model_calls": 0}
+
+
+def daily_instructions():
+    text = (Path(__file__).parent / "prompts" / "DAILY.md").read_text(encoding="utf-8-sig").strip()
+    for section in text.removeprefix("## ").split("\n## "):
+        title, body = section.split("\n", 1)
+        yield Instruction(kind="text", role="system", title=title, text=body.strip()).model_dump()
 
 
 def read_page(context, *, runtime):
@@ -195,6 +209,7 @@ def read_page(context, *, runtime):
             raise
         bindings = {"helpers": [], "values": {}, "macros": [], "error": str(error)}
     return {"presets": records, "references": context.turn_policy_references("preset"),
+            "daily_instructions": list(daily_instructions()),
             "projection": Projection(title="时间", text=DEFAULT_PROJECTION).model_dump(),
             "bindings": bindings}
 
@@ -252,29 +267,30 @@ def export_st(context, arguments):
 
 
 def variables(context, arguments):
-    snapshot = context.get(VARIABLES) or {"local": {}, "global": {}}
+    snapshot = context.storage.get(VARIABLES) or {"local": {}, "global": {}}
     return {"local": snapshot["local"].get(context.session_id, {}), "global": snapshot["global"]}
 
 
 def set_variables(context, arguments):
-    before = context.get(VARIABLES)
+    before = context.storage.get(VARIABLES)
     snapshot = before or {"local": {}, "global": {}}
     current = {"local": snapshot["local"].get(context.session_id, {}), "global": snapshot["global"]}
     if current != arguments["expected"]:
         raise PluginError("turn_state_conflict", "预设变量已更新，请重新读取", 409)
     updated = {**snapshot, "local": {**snapshot["local"], context.session_id: arguments["value"]["local"]},
                "global": arguments["value"]["global"]}
-    if not context.compare_set(VARIABLES, before, updated):
+    if not context.storage.compare_set(VARIABLES, before, updated):
         raise PluginError("turn_state_conflict", "预设变量已更新，请重新读取", 409)
     return arguments["value"]
 
 
-def active_dependencies(preset):
+def active_dependencies(preset, trigger=None):
     groups = [(preset.name, preset.facts)]
     groups.extend((block.title, block.facts) for block in preset.blocks if block.enabled and
                   (isinstance(block, Projection) or isinstance(block, Instruction) and block.language == "ejs"))
     if preset.st_document:
-        enabled = {slot.id for slot in preset.st_document.profiles[preset.st_profile].entries if slot.enabled}
+        enabled = {slot.id for slot in preset.st_document.profiles[preset.st_profile].entries
+                   if slot.enabled and (trigger is None or not slot.triggers or trigger in slot.triggers)}
         groups.extend((entry.name, entry.facts) for entry in preset.st_document.entries
                       if entry.id in enabled and entry.language == "ejs")
     sources = {}
@@ -304,7 +320,7 @@ def resolve(context, option, draft):
                                           if block.enabled and isinstance(block, MaterialGroup)),
                       excluded_sources=frozenset(block.source for block in sources if not block.enabled and block.item_id is None))
     return TurnSettings(preset.name, revision, preset.generation.model_dump(exclude_none=True), preset, use,
-                        preset.context_window_tokens, active_dependencies(preset), reply_delivery=preset.reply_delivery)
+                        preset.context_window_tokens, active_dependencies(preset, context.trigger), reply_delivery=preset.reply_delivery)
 
 
 def assemble(context, settings, inputs, *, runtime):
@@ -350,8 +366,13 @@ def assemble_preset(context, preset, inputs, runtime, dependencies):
                 entries.extend(compilation.block(block))
             elif block.text.strip():
                 entries.append(PromptMessage(block.role, block.text, block.title))
-        elif block.kind == "input" and preset.st_document:
-            entries.extend(compilation.st_layout(preset.st_document.model_dump(mode="json"), preset.st_profile))
+        elif block.kind == "input":
+            if preset.st_document:
+                entries.extend(compilation.st_layout(preset.st_document.model_dump(mode="json"), preset.st_profile))
+            if context.trigger == "event":
+                entries.append("event")
+            elif not preset.st_document:
+                entries.append("input")
         elif isinstance(block, History):
             chosen = history if block.recent is None else history[-block.recent:]
             entries.extend(item.ref for item in chosen)
@@ -394,7 +415,7 @@ def activate(registry):
         config = load(file)
     runtime = TemplateRuntime(config["template_timeout_seconds"], config["template_heap_mib"] * 1024 * 1024,
                               registry.python_worker("engine"))
-    registry.turn_policy("preset", resolve, partial(assemble, runtime=runtime))
+    registry.turn_policy("preset", resolve, partial(assemble, runtime=runtime), event=True)
     registry.page_data(partial(read_page, runtime=runtime))
     registry.command("save", "global", save)
     registry.command("delete", "global", delete)

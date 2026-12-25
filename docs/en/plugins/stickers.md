@@ -2,9 +2,11 @@
 
 [简体中文](../../../plugins/stickers/README.md)
 
-Click **Stickers (表情)** in the chat composer and pick an image. Add a caption or quote a message if you like. Use **Choose a meaning (选梗)** to say which inside joke you have in mind. Press Enter to send or Shift+Enter for a new line.
+Click the smiley **表情** in the chat composer. With an empty library, choose **导入第一张** or drag or paste an image, then click **保存到图库**. Picking an image adds it to your draft. Add a caption or quote a message if you like. Use **Choose a meaning (选梗)** to say which inside joke you have in mind. Press Enter to send or Shift+Enter for a new line.
 
-Each companion has a separate draft. The recent list follows the order of stickers actually sent in that conversation. The picker and library follow the theme and accent color in **Settings → Appearance (设置 → 外观)**. Keep the host and plugin up to date together on installed copies.
+Each companion has a separate draft. The recent list follows the order of stickers actually sent in that conversation. Look for **已选梗** (a specific meaning) or **按当前聊天理解** (use the conversation for context) above the composer. **换图或选梗** lets you check the meaning or pick a different sticker.
+
+The switch allowing a companion to send stickers in **伴侣设置** takes effect immediately. Selection preferences, image details and inside jokes each have their own save action. **未保存 · 仅本页** marks a draft. Switching images keeps it. Save before closing the picker, leaving the page or switching companions. **放弃修改** discards only the selected draft.
 
 ## Find a sticker
 
@@ -41,6 +43,8 @@ Use **Organize (整理)** to select several images, add or remove tags, or contr
 
 ## Explain an inside joke
 
+A starry sky can be available to all companions while only one knows that it means “I miss you. Come to the window.” Set the audience for the image and each meaning separately.
+
 Use the description for a neutral account of what the image shows and the name for your own shorthand. Under **Add background (补充梗背景)**, record the story behind the joke, private nicknames, typical lines, or situations where the sticker might come across the wrong way.
 
 Each meaning has its own audience, initially the current companion. You can link an existing meaning to other images or give one image several meanings. Select one or more companions to share it with. The app shows what you are about to share first. The original chat reference is visible only in the source conversation.
@@ -61,6 +65,8 @@ After an upgrade, images that used the old default become available to everyone.
 
 In [interactive chat](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/api/chat.md#interactive-chat), a companion uses `stickers__search` to find stickers and `send_media` to send one. **Use only when there’s a relevant inside joke (有合适的梗才主动使用)** requires a description of that joke visible to the companion. You can turn off the companion’s ability to send stickers on its own under **Companion settings (伴侣设置)**.
 
+In **Proactive conversations (experimental)**, allow both **找表情** and **发送媒体** for that task. The same companion-specific restrictions still apply.
+
 ## How companions choose stickers
 
 Open **Stickers → Manage stickers → Companion settings (表情 → 管理表情 → 伴侣设置)** and save your preferences for the current companion. The model gets up to three candidates by default. You can set any positive integer as the limit.
@@ -73,7 +79,7 @@ AIgirl first checks sending restrictions, explicit tags, and who can see each me
 
 With **Use images when the model supports them (按模型能力看图)**, the current chat model must support tools and have image input registered. Only the model step immediately after the search receives candidate thumbnails. When no text matches, the model can still choose from images that meet the other conditions.
 
-With **Choose from text only (仅按文字资料挑选)**, a nonempty query with no text matches returns no results. If your provider omits image capabilities from its catalog, [register them manually](model_manager.md) for the endpoint. DeepSeek’s official 1017 model supports images in tool results.
+With **Choose from text only (仅按文字资料挑选)**, a nonempty query with no text matches returns no results. If your provider omits image capabilities from its catalog, [register them manually](model_manager.md) for the endpoint.
 
 The model may reply with text instead. Only the selected sticker enters the timeline. For animations, the model sees the first frame and the sent sticker can still animate. Providers meter image input. Eligibility and context limits can reduce the number of images below the candidate cap.
 
@@ -81,14 +87,4 @@ The model may reply with text instead. Only the selected sticker enters the time
 
 Stickers sent by you or a companion retain their aspect ratio. The longest edge is capped at 224 pixels. Smaller images use the original file. Larger ones use the existing static PNG or animated GIF thumbnail. Chat displays stickers at up to 128 × 128 CSS pixels, including in older messages. Small images keep their natural size.
 
-Importing, organizing, searching, and previewing run locally and make no model calls. Sending uses your current chat configuration. The plugin keeps its private database under `plugin_files/stickers/data` in the instance data directory. The host stores published media.
-
-The library reads usage and visible meanings for each companion in batches from one read-only snapshot. When a companion searches, it reads only the data needed to filter, rank, and interpret stickers.
-
-## Build and install the ZIP
-
-Select the ZIP under **Plugins → Installed → Install from local ZIP (插件 → 已安装 → 从本地 ZIP 安装)**, then restart the desktop app. To build the ZIP, run this command in `plugins/stickers/`.
-
-```powershell
-python -m zipfile -c ../../runtime/plugin-packages/stickers-1.2.3.zip plugin.json plugin.py config.toml library.py index.html stickers.js style.css
-```
+The library lives in `plugin_files/stickers/data/` under the data folder. AIgirl keeps published media separately. Removing an image from the library or uninstalling the plugin leaves the original image and caption visible in chat.

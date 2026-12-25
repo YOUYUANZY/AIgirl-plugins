@@ -192,7 +192,9 @@ class Organizer:
     @staticmethod
     def validate(ctx, state, task, inline):
         options = state["options"]
-        if (ctx.cancel_requested or not options["enabled"] or not ctx.companion_name
+        detail = "任务已停止。已经发出的请求仍可能计费"
+        ctx.check_cancelled(detail)
+        if (not options["enabled"] or not ctx.companion_name
                 or task.get("replay") and state["replay"]["paused"]
                 or inline and not options["delegate"] or task["auto"] and not options["automatic"]):
-            raise PluginError("operation_cancelled", "任务已停止。已经发出的请求仍可能计费", 409)
+            raise PluginError("operation_cancelled", detail, 409)

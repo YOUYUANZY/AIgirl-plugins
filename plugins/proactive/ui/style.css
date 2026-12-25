@@ -1,0 +1,57 @@
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { max-width:800px; margin:0 auto; padding:16px; font:14px/1.6 "Segoe UI Variable Text","Microsoft YaHei UI",system-ui,sans-serif; color:var(--ui-text); overflow-wrap:anywhere }
+h1,h2,p { margin:0 }
+h1 { margin-right:auto; font-size:20px }
+.experimental { display:inline-block; vertical-align:middle; padding:1px 7px; border:1px solid var(--ui-edge); border-radius:6px; color:var(--ui-muted); font-size:12px; font-weight:500 }
+h2 { font-size:16px }
+p,small { color:var(--ui-muted) }
+small { display:block }
+header,.row,.fields,.actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.row { justify-content:space-between }
+.row > div:first-child { min-width:0; flex:1 1 210px }
+.row + .row { border-top:1px solid var(--ui-edge); margin-top:14px; padding-top:14px }
+section,dialog { padding:16px; border-radius:14px; border:1px solid var(--ui-edge); background:var(--ui-panel); color:inherit }
+section { margin-top:14px }
+section > * + *,form > * + *,details > * + *,#notice:not(:empty) { margin-top:10px }
+form > h2:not(:first-child) { margin-top:20px }
+.fields { align-items:flex-end; gap:10px }
+.fields label { flex:1 1 132px; min-width:0 }
+button,input,select { font:inherit; color:inherit; padding:7px 11px; border:1px solid var(--ui-edge); border-radius:9px; background:var(--ui-input); max-width:100% }
+label { display:block }
+input:not([type=radio],[type=checkbox]),select { width:100%; display:block; margin-top:4px }
+input[type=radio],input[type=checkbox] { margin:0 7px 0 0 }
+button,summary { cursor:pointer }
+button:hover { background:var(--ui-hover) }
+.primary,.primary:hover { background:var(--ui-fill); color:var(--ui-on-fill) }
+button:disabled { opacity:.5; cursor:wait }
+#notice,.authorized { color:var(--ui-success) }
+#preferencesState { color:var(--ui-muted) }
+.paused { color:var(--ui-warning) }
+#notice.error,#warning,#preferencesState.changed { color:var(--ui-warning) }
+#preferencesError:not(:empty) { margin-top:4px; color:var(--ui-danger) }
+#preferencesBar { border-top:1px solid var(--ui-edge); margin-top:14px; padding-top:12px; min-height:51px }
+#preferencesBar .actions { margin-left:auto }
+#preferencesState { font-weight:500 }
+#preferences small[data-saved],#savedMode { color:var(--ui-warning); font-size:13px }
+#preferences small[data-saved] { margin-top:4px }
+#preferences .fields { align-items:start }
+#preferences #clear { margin-top:26px }
+#preferences :user-invalid { border-color:var(--ui-danger) }
+:focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px }
+#messages p,#source { white-space:pre-wrap }
+#messages h2 { margin-top:12px; font-size:14px }
+#tools label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; padding:6px 0 }
+#tools small { color:var(--ui-muted) }
+#tools label > small { grid-column:2 }
+dialog { width:min(580px,94%); max-height:92vh; overflow:auto; box-shadow:var(--ui-shadow) }
+dialog::backdrop { background:var(--ui-scrim) }
+dialog .actions { justify-content:flex-end; margin-top:18px }
+summary { color:var(--ui-accent) }
+@media (max-width:480px) {
+  body { padding:9px }
+  section { padding:12px }
+  .row > div:first-child { flex-basis:100% }
+  .fields label:has(input[type=datetime-local]) { flex-basis:100% }
+  #preferences #clear { margin:0 0 0 auto }
+}

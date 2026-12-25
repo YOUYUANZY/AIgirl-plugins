@@ -99,18 +99,18 @@ def _name_history(outputs: list[dict], context: dict, settings: dict, sources: d
 
 
 def _squash_system(messages: list[dict]) -> list[dict]:
-    """合并messages中相邻无名称system并联合来源，返回新列表；历史和示例边界保持独立，不改变输入。"""
-    # 原生边界和示例名称阻断合并；来源集合用于预览、当前输入及条目定位。
+    """合并相邻系统说明；转成系统角色的历史仍须能按回合独立裁剪。"""
+    def squashable(item):
+        return (item["role"] == "system" and not item.get("name") and not item["source_ids"]
+                and item.get("source_kind") not in {"history_boundary", "example_boundary"})
+
     result = []
     for original in messages:
         message = deepcopy(original)
-        squashable = message["role"] == "system" and not message.get("name") and message.get("source_kind") not in {"history_boundary", "example_boundary"}
         previous = result[-1] if result else None
-        if squashable and previous is not None and previous["role"] == "system" and not previous.get("name") and previous.get("source_kind") not in {"history_boundary", "example_boundary"}:
+        if previous and squashable(message) and squashable(previous):
             previous["content"] += "\n" + message["content"]
-            previous["source_ids"] = list(dict.fromkeys([*previous["source_ids"], *message["source_ids"]]))
             previous["entry_ids"] = list(dict.fromkeys([*previous.get("entry_ids", [previous["entry_id"]]), *message.get("entry_ids", [message["entry_id"]])]))
-            previous["current_input"] = previous["current_input"] or message["current_input"]
         else:
             result.append(message)
     return result
@@ -124,7 +124,10 @@ def _inject(messages: list[dict], injections: list[dict], primary: str | None, c
     affected = [item["entry_id"] for item in injections]
     if primary is None:
         raise _author_error("DEPTH_REFERENCE_REQUIRED", "深度插入需要选择一个逐条输出的历史条目作为参照，请到当前模式的“深度参照历史”选择。", affected, "history")
-    valid_ids = {item["id"] for item in context["history"]} | {context["current_input"]["id"]}
+    current_id = context["current_input"]["id"] if context["current_input"] else None
+    valid_ids = {item["id"] for item in context["history"]}
+    if current_id:
+        valid_ids.add(current_id)
     anchors, mapping = [], {}
     for index, message in enumerate(messages):
         if message["entry_id"] == primary and message["content"]:
@@ -133,7 +136,6 @@ def _inject(messages: list[dict], injections: list[dict], primary: str | None, c
                     anchors.append(identifier)
                     mapping[identifier] = index
     # 本轮输入允许在独立条目输出；它仍是参照流的最后一条真实消息。
-    current_id = context["current_input"]["id"]
     current_index = next((index for index, message in enumerate(messages) if message["content"] and current_id in message["source_ids"]), None)
     if current_id not in mapping and current_index is not None:
         anchors.append(current_id)
@@ -257,8 +259,11 @@ def compile_document(document, context, initial, mode, seed, runtime, deadline, 
         message["content"] = run("expand", {"text": message["content"]}, f"history-macro:{message['id']}")["text"]
     ordered, injections = [], []
     # 摘要是合法素材来源，但不进入下方的真实聊天名称索引或历史深度锚点。
-    valid_ids = {item["id"] for item in [*context["history"], *context["summaries"]]} | {context["current_input"]["id"]}
-    history_sources = {item["id"]: item for item in [*context["history"], context["current_input"]]}
+    current = context["current_input"]
+    history_sources = {item["id"]: item for item in context["history"]}
+    if current:
+        history_sources[current["id"]] = current
+    valid_ids = history_sources.keys() | {item["id"] for item in context["summaries"]}
     current_count = 0
     current_entries = []
     for module in modules:
@@ -293,7 +298,7 @@ def compile_document(document, context, initial, mode, seed, runtime, deadline, 
             outputs = _name_history(outputs, context, settings, history_sources)
             if module["id"] == profile["depth_reference_id"]:
                 last = next((item for item in reversed(outputs) if item["content"]), None)
-                if last is not None and last["role"] == "assistant" and settings["send_if_empty"]:
+                if current and last is not None and last["role"] == "assistant" and settings["send_if_empty"]:
                     # 原生补充消息直接使用保存正文，不执行赋值宏或改变变量。
                     outputs.append({"role": "user", "content": settings["send_if_empty"], "source_ids": [], "source_kind": "empty_user"})
                 boundary = run("expand", {"text": settings["new_chat_prompt"]}, f"history-boundary:{module['id']}")["text"]
@@ -304,7 +309,7 @@ def compile_document(document, context, initial, mode, seed, runtime, deadline, 
             ids = output.get("source_ids", [])
             if set(ids) - valid_ids:
                 raise ValueError(f"条目{module['name']}输出了不存在的历史或摘要来源。")
-            is_current = context["current_input"]["id"] in ids
+            is_current = current is not None and current["id"] in ids
             current_count += int(is_current and bool(output.get("content")))
             if is_current and output.get("content"):
                 current_entries.append(module["id"])
@@ -312,11 +317,14 @@ def compile_document(document, context, initial, mode, seed, runtime, deadline, 
                 raise ValueError(f"条目{module['name']}输出的消息结构无效。")
             tagged.append({"role": output["role"], "content": output["content"], "source_ids": ids, "entry_id": module["id"], "current_input": is_current,
                            **{key: output[key] for key in ("name", "source_kind", "example_block") if key in output}})
+        if current is None and not history_sources and module["id"] == profile["depth_reference_id"]:
+            # 无对话时仅保留深度插入位置。占位项在 _inject 后被过滤。
+            tagged.append({"entry_id": module["id"], "content": "", "source_ids": []})
         if module["placement"]["position"] == "in_chat":
             injections.append({"entry_id": module["id"], "placement": module["placement"], "messages": tagged})
         else:
             ordered.extend(tagged)
-    if context["current_input"]["content"] and current_count != 1:
+    if current and current["content"] and current_count != 1:
         affected = current_entries or [module["id"] for module in modules if module["status"] != "disabled"]
         raise _author_error("CURRENT_INPUT_DUPLICATED" if current_count else "CURRENT_INPUT_MISSING",
                             f"本轮输入须通过 emitCurrent 或 emitHistory 实际输出一次，当前为 {current_count} 次。请检查相关历史与本轮输入条目，保留一个入口。", affected, "history")
@@ -338,7 +346,7 @@ def compile_document(document, context, initial, mode, seed, runtime, deadline, 
     messages = [item for item in _inject(ordered, injections, profile["depth_reference_id"], context) if item["content"]]
     if settings is not None and settings["squash_system_messages"]:
         messages = _squash_system(messages)
-    if not messages:
+    if not messages and current:
         raise ValueError("预设执行后没有可发送的消息。")
     for index, message in enumerate(messages):
         for entry_id in message.get("entry_ids", [message["entry_id"]]):

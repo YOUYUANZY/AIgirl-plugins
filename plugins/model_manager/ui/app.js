@@ -1,8 +1,11 @@
 const byId = (id) => document.getElementById(id);
+const protocolNames = new Map(Array.from(byId("connection-fields").content.querySelectorAll("[name=reasoning_protocol] option"),
+  option => [option.value, option.text]));
 let snapshot;
 let pending = false;
 let editing;
 let directory;
+const bindingDrafts = new Map();
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -64,6 +67,7 @@ function renderCompanionModels() {
   const defaultId = snapshot.uses.find(use => use.id === "default_chat" && use.status === "ready")?.model_id;
   const list = byId("companion-model-list");
   const select = byId("add-companion-model");
+  const choice = select.value;
   const add = byId("pin-companion-model");
   list.replaceChildren();
   select.replaceChildren(new Option("选择已登记模型", ""));
@@ -96,7 +100,8 @@ function renderCompanionModels() {
     }
   }
   select.disabled = Boolean(snapshot.error) || select.options.length === 1;
-  add.disabled = true;
+  if (choice && [...select.options].some(option => option.value === choice)) select.value = choice;
+  add.disabled = !select.value || select.disabled;
   select.onchange = () => { add.disabled = !select.value; };
   add.onclick = () => save([...configured, select.value]);
 }
@@ -121,6 +126,9 @@ function renderUses() {
   const list = byId("use-list");
   list.replaceChildren();
   for (const use of snapshot.uses) {
+    const value = use.model_id || "";
+    if (bindingDrafts.get(use.id)?.value === value) bindingDrafts.delete(use.id);
+    const draft = bindingDrafts.get(use.id);
     const controls = node("div", null, "binding");
     const select = node("select");
     select.setAttribute("aria-label", `${use.title}的模型`);
@@ -131,19 +139,44 @@ function renderUses() {
       unavailable.disabled = true;
       select.add(unavailable);
     }
-    const value = use.model_id || "";
-    select.value = value;
+    if (draft?.value && !use.candidates.includes(draft.value)) {
+      const unavailable = new Option(draft.label + "（不可用）", draft.value);
+      unavailable.disabled = true;
+      select.add(unavailable);
+    }
+    select.value = draft?.value ?? value;
     select.disabled = Boolean(snapshot.error);
     const save = button("保存选择", () => void saveChange(
-      {action: "bind", use_id: use.id, model_id: select.value || null}, `${use.title}已更新`), "primary");
-    save.disabled = true;
-    select.addEventListener("change", () => { save.disabled = select.value === value; });
-    controls.append(select, save);
-    const owner = use.id === "default_chat" ? "原生聊天" : use.owner;
+      {action: "bind", use_id: use.id, model_id: select.value || null}, ""), "primary");
+    const revert = button("撤销", () => { select.value = value; edited(); });
+    const state = node("span", "", "binding-state");
+    state.setAttribute("role", "status");
+    const actions = node("div", null, "actions");
+    actions.append(state, revert, save);
+    controls.append(select, actions);
     const capabilities = use.capabilities.map((name) => name === "tools" ? "工具调用" : name);
-    const note = [owner, ...capabilities, statuses[use.status], use.candidates.length ? "" : "暂无匹配的模型"]
-      .filter(Boolean).join(" · ");
-    list.append(row(use.title, note, controls));
+    const note = [value ? "当前 " + (names.get(value) || value) : "当前未绑定",
+      value && statuses[use.status], capabilities.length ? "需要" + capabilities.join("、") : "",
+      !use.candidates.length && "暂无匹配的模型"].filter(Boolean).join(" · ");
+    const item = row(use.title, note, controls);
+    item.querySelector("h3").title = use.id;
+    function update() {
+      const changed = select.value !== value;
+      const valid = !select.value || use.candidates.includes(select.value);
+      state.textContent = changed ? valid ? "未保存" : "草稿不可用" : use.status === "ready" ? "已绑定" : "";
+      item.classList.toggle("changed", changed);
+      revert.hidden = save.hidden = !changed;
+      save.disabled = !changed || !valid || Boolean(snapshot.error);
+    }
+    function edited() {
+      if (select.value === value) bindingDrafts.delete(use.id);
+      else bindingDrafts.set(use.id, {value:select.value, label:select.selectedOptions[0].textContent});
+      if (!snapshot.error) report("");
+      update();
+    }
+    select.onchange = edited;
+    update();
+    list.append(item);
   }
   const inactive = byId("inactive-list");
   inactive.replaceChildren();
@@ -165,7 +198,8 @@ function renderModels() {
     const inactive = snapshot.inactive_bindings.filter((use) => use.model_id === model.id).map((use) => use.id);
     const capacity = model.context_window_tokens == null ? null : `上下文 ${model.context_window_tokens.toLocaleString()} Token`;
     const visionLabel = model.vision?.mode === "text" ? "仅文字" : model.vision ? "可看候选图" : "图片能力未知";
-    const note = [visionLabel, model.provider_model !== model.name ? model.provider_model : null, capacity, reasoningLabel(model.reasoning, model.reasoning_status),
+    const note = [protocolNames.get(model.effective_protocol), visionLabel, model.provider_model !== model.name ? model.provider_model : null,
+      capacity, reasoningLabel(model.reasoning, model.reasoning_status),
       ...linked, ...inactive].filter(Boolean).join(" · ");
     const controls = node("div", null, "actions");
     if (model.source === "managed") {
@@ -193,7 +227,10 @@ function renderConnections() {
       {action: "delete_connection", id: connection.id}), "danger");
     for (const item of [test, browse, edit, remove]) item.disabled = Boolean(snapshot.error);
     controls.append(test, browse, edit, remove);
-    list.append(row(connection.name, connection.base_url, controls));
+    const item = row(connection.name, connection.base_url, controls);
+    const protocol = protocolNames.get(connection.reasoning_protocol);
+    if (protocol) item.firstElementChild.append(node("p", protocol, "muted"));
+    list.append(item);
   }
 }
 
@@ -260,6 +297,7 @@ async function load() {
   if (!Array.isArray(snapshot.companion_models)) throw new Error("请先更新 Harness 宿主，再使用此版本的模型管理。");
   byId("add-model").disabled = Boolean(snapshot.error);
   byId("add-connection").disabled = Boolean(snapshot.error);
+  byId("first-connection").hidden = Boolean(snapshot.error || snapshot.connections.length);
   renderUses();
   renderCompanionModels();
   renderModels();
@@ -272,28 +310,41 @@ async function saveChange(change, message, editor = false) {
   pending = true;
   const save = byId("save-edit");
   save.disabled = true;
+  byId("uses").inert = true;
   try {
     const receipt = await request("save", {change: {revision: snapshot.revision, ...change}});
+    if (change.action === "bind") bindingDrafts.delete(change.use_id);
     if (editor) byId("editor").close();
     try {
       await load();
-      report(message);
+      if (!snapshot.error) report(message);
     } catch {
+      // 绑定已写入时，即使后续目录读取失败，也不能把同一项再显示为未保存。
+      const use = change.action === "bind" && snapshot.uses.find(item => item.id === change.use_id);
+      if (use) {
+        snapshot.revision = receipt.revision;
+        use.model_id = change.model_id;
+        use.status = change.model_id ? "ready" : "unconfigured";
+        renderUses();
+        renderCompanionModels();
+        renderModels();
+      }
       report(`设置已保存，页面刷新失败。可点「刷新」查看 · 操作 ${receipt.operation_id}`, true);
     }
   } catch (error) {
-    if (error.code === "model_config_conflict") {
-      if (editor) byId("editor").close();
+    if (error.code === "model_config_conflict" && !editor) {
       try { await load(); } catch { /* 刷新入口仍可用。 */ }
       report(error.message, true);
     } else if (editor) {
-      byId("edit-error").textContent = error.message;
+      byId("edit-error").textContent = error.code === "model_config_conflict"
+        ? "已有其他修改。输入仍在，请复制要保留的内容，取消后刷新页面再编辑。" : error.message;
       byId("edit-error").hidden = false;
     } else {
       report(error.message, true);
     }
   } finally {
     pending = false;
+    byId("uses").inert = false;
     save.disabled = false;
   }
 }
@@ -336,6 +387,15 @@ function openEditor(kind, item, listed = null) {
       if (!field.name) continue;
       if (field.type === "checkbox") field.checked = Boolean(item[field.name]);
       else field.value = item[field.name] ?? (field.name === "reasoning_protocol" ? "auto" : "");
+    }
+    if (kind === "connection") {
+      let address = item.base_url;
+      fields.base_url.addEventListener("input", () => {
+        const next = fields.base_url.value.trim().replace(/\/+$/, "");
+        if (address === next) return;
+        address = next;
+        fields.reasoning_protocol.value = address === item.base_url ? item.reasoning_protocol ?? "auto" : "auto";
+      });
     }
   }
   if (listed) {
@@ -473,6 +533,7 @@ byId("reload").addEventListener("click", () => {
   if (!pending) void load().then(() => { if (!snapshot.error) report(""); }).catch((error) => report(error.message, true));
 });
 byId("add-connection").addEventListener("click", () => openEditor("connection"));
+byId("advanced").onclick = () => { switchTab("connections"); openEditor("connection"); };
 byId("add-model").addEventListener("click", () => openEditor("model"));
 byId("expand-editor").addEventListener("click", event => {
   const expanded = byId("editor").classList.toggle("wide");
