@@ -2,7 +2,11 @@
 
 [简体中文](../../../plugins/stickers/README.md)
 
-Click the smiley **表情** in the chat composer. With an empty library, choose **导入第一张** or drag or paste an image, then click **保存到图库**. Picking an image adds it to your draft. Add a caption or quote a message if you like. Use **Choose a meaning (选梗)** to say which inside joke you have in mind. Press Enter to send or Shift+Enter for a new line.
+Click the smiley **表情** beside the chat box to open **Emoji**. The first tab has common picks. Use the row at the bottom for faces, gestures, hearts, everyday objects and animals. Click to insert at the cursor or replace a selection. Pick several, keep typing, then click Send or press Ctrl+Enter.
+
+Open **我的表情** (My stickers) for your own pictures. Click **导入第一张** or drag or paste an image, then click **保存到图库**. Pick an image and add a caption, emoji or a quote. Use **选梗** to choose an inside joke. With an image attached, press Enter to send or Shift+Enter for a new line.
+
+Stickers 1.5.0 requires a host with `draft_insert`. Update the app first. Emoji are saved as text in the conversation and remain visible if you disable the plugin.
 
 Each companion has a separate draft. The recent list follows the order of stickers actually sent in that conversation. Look for **已选梗** (a specific meaning) or **按当前聊天理解** (use the conversation for context) above the composer. **换图或选梗** lets you check the meaning or pick a different sticker.
 
@@ -10,7 +14,7 @@ The switch allowing a companion to send stickers in **伴侣设置** takes effec
 
 ## Find a sticker
 
-The picker and library open with **All moods (全部心情)** selected. Combine a mood with recent items, favorites, search, and multiple tags. Expand **More tags (细分标签)** to pick tags. The collapsed control shows how many are selected. **Clear filters (清除筛选)** returns to the whole library.
+The sticker library opens with **All moods (全部心情)** selected. Combine a mood with recent items, favorites, search, and multiple tags. Expand **More tags (细分标签)** to pick tags. The collapsed control shows how many are selected. **Clear filters (清除筛选)** returns to the whole library.
 
 Each sticker has one main category. Automatic categorization uses exact matches against ordinary tags.
 
@@ -66,6 +70,16 @@ After an upgrade, images that used the old default become available to everyone.
 In [interactive chat](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/api/chat.md#interactive-chat), a companion uses `stickers__search` to find stickers and `send_media` to send one. **Use only when there’s a relevant inside joke (有合适的梗才主动使用)** requires a description of that joke visible to the companion. You can turn off the companion’s ability to send stickers on its own under **Companion settings (伴侣设置)**.
 
 In **Proactive conversations (experimental)**, allow both **找表情** and **发送媒体** for that task. The same companion-specific restrictions still apply.
+
+## Suggest a search term from your message
+
+Under **表情 → 管理表情 → 伴侣设置**, check **按当前消息提示表情线索** and click **保存挑选设置**. Suggestions start off for each companion, including after an upgrade. To switch them off, clear the checkbox and save. Before returning to 1.5.0, switch them off and save for each companion who used them. That version cannot read the new option when enabled.
+
+If you type “想要抱抱” and an eligible sticker has the tag “抱抱”, the model can see “抱抱” as an optional search term. Matching happens locally on the text-only message that opens a regular interactive turn. The plugin looks for a complete tag or the name of an inside joke visible to this companion. It suggests one term, preferring longer matches and then the latest match. By default, the message can be up to 240 characters and a term can contain 2–12 Chinese characters, English letters or digits. Matching is case-sensitive. Images, captions, chat history and proactive turns supply no suggestions. Later messages in the same turn do not refresh the hint.
+
+Suggestions require permission to send stickers and both **找表情** and **发送媒体**. They exclude restricted images, images missing a required visible joke and images marked **少发**. A message containing the full text of a visible joke’s **容易用错的场合** field also excludes that image. Literal matching can still miss the context.
+
+In a preset, keep **发送前材料** or enable **表情线索** (`stickers.suggestions`) separately. Check **预览请求** to see the hint. It uses input tokens and contains one word or phrase from your message. No images, library entries or background stories are attached. The hint itself makes no extra model call. Your companion can skip it or search. **An actual search still shares candidate information and thumbnails according to your settings. Follow-up requests may incur charges.**
 
 ## How companions choose stickers
 

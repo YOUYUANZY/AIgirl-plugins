@@ -5,12 +5,12 @@ let context = {}, library = {items:[], lores:[]}, managed = false, current = nul
 let selectedLore = null, selectedTags = new Set(), selected = new Set();
 let tab = "all", importing = false, organizing = false, uploading = false;
 let category = "";
-let loadState = "loading", loadError = "", revision = 0, visibleItems = [];
+let loadState = "idle", loadError = "", revision = 0, visibleItems = [];
 // 只在这次打开的页面里保留改动。重新读取图库时，未改的字段仍跟随已存值。
 const drafts = new Map(), editingLore = new Map();
 const sections = {
   selection: {panel:"selection-fields", button:"save-selection",
-    fields:["candidate-count","candidate-vision","candidate-order","word-weight","pair-weight"]},
+    fields:["candidate-suggestions","candidate-count","candidate-vision","candidate-order","word-weight","pair-weight"]},
   picture: {panel:"editor", button:"save-item",
     fields:["name","description","item-category","tags","favorite","requires-lore","audience"]},
   lore: {panel:"lore-editor", button:"save-lore",
@@ -36,6 +36,7 @@ function updateEdits(group) {
   $(button).disabled = !dirty;
   if (group === "selection" && dirty) {
     const hints = [];
+    if ("candidate-suggestions" in pending) hints.push("表情线索当前" + (saved["candidate-suggestions"] ? "开启" : "关闭"));
     if ("candidate-count" in pending) hints.push("当前 " + saved["candidate-count"] + " 张");
     if ("candidate-vision" in pending) hints.push($("candidate-vision").querySelector('[value="'+saved["candidate-vision"]+'"]').textContent);
     if (hints.length) $("selection-state").textContent += " · " + hints.join("、");
@@ -98,6 +99,21 @@ function request(type, data = {}) {
     parent.postMessage({type:"harness:"+type, request_id:id, session_id:context.session_id, ...data},"*");
   });
 }
+
+function showEmoji(show) {
+  $("emoji-picker").hidden = !show;
+  $("stickers").hidden = show;
+  $("show-emoji").setAttribute("aria-pressed", String(show));
+  $("show-stickers").setAttribute("aria-pressed", String(!show));
+}
+
+on("show-emoji", () => showEmoji(true));
+on("show-stickers", async () => {
+  showEmoji(false);
+  if (loadState === "idle") await refresh();
+});
+
+setupEmojiPicker(text => request("draft-insert", {text}));
 async function command(args, message = false) {
   const result = await request("command", {command:message ? "message" : context.session_id ? "edit" : "manage",
     arguments:args, ...(message ? {message_id:context.message_id} : {})});
@@ -376,6 +392,7 @@ function loadLore() {
 }
 function addFiles(files) {
   if (!files.length || uploading) return;
+  showEmoji(false);
   for (const file of files) queue.push({file,url:URL.createObjectURL(file),state:"待导入"});
   current = null;
   importing = true;
@@ -523,6 +540,7 @@ for (const first of Object.keys(priorityNames)) {
   }
 }
 function displaySelection(settings, draft = false) {
+  $("candidate-suggestions").checked = settings.suggestions;
   $("candidate-count").value = settings.count;
   $("candidate-vision").value = settings.vision;
   $("candidate-order").value = settings.order.join(",");
@@ -543,7 +561,8 @@ on("save-selection", async () => {
     if (!numbers.every(value => Number.isSafeInteger(value) && value > 0)) throw new Error("请填写浏览器可准确表示的正整数");
     const [count, word_weight, pair_weight] = numbers;
     await save({action:"selection", selection:{count, word_weight, pair_weight, vision:$("candidate-vision").value,
-      order:$("candidate-order").value.split(",")}}, "挑选设置已保存，下次找图时生效");
+      suggestions:$("candidate-suggestions").checked, order:$("candidate-order").value.split(",")}},
+      "挑选设置已保存，下次聊天时生效");
   } finally { button.disabled = !drafts.has("selection"); }
 });
 on("enabled",async()=> {
@@ -606,15 +625,21 @@ window.addEventListener("message",async e=>{
   const msg=e.data;
   if(msg.type==="harness:context") {
     const changed=context.session_id!==msg.session_id;
+    const picker = msg.image_mode === "picker";
+    $("picker-tabs").hidden = !picker;
+    document.body.classList.toggle("picker", picker);
+    if (changed || !picker) showEmoji(picker && !msg.draft_image);
     context=msg;managed=msg.image_mode==="manage"; current=null;selected.clear();selectedTags.clear();
     resetFilters();
     if(changed) {
+      loadState = "idle";
       drafts.clear();
       editingLore.clear();
       $("enabled-state").textContent = "立即生效";
       clearQueue(); current=null; importing=organizing=false; tab="all"; $("search").value=""; library={items:[],lores:[]}; status("");
     }
     scope("bulk-audience",[]);
+    if (picker && !$("emoji-picker").hidden && loadState === "idle") return;
     if(msg.image_part){$("published").src="/native/media/"+msg.image_part.media_id;$("published").alt=msg.image_part.content;}
     try {
       if (!await refresh()) return;

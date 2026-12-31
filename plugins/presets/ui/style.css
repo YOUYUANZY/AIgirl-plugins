@@ -71,9 +71,10 @@ input[type=checkbox] { width: auto; }
 #notice { padding-top: 8px; overflow-wrap: anywhere; }
 #notice button { margin-left: 8px; }
 .placement { color: var(--accent); margin-left: 8px; font-size: .8rem; font-weight: normal; }
-#notice:empty, #model-limits:empty, #preview-error:empty { display: none; }
+#notice:empty, #model-limits:empty, #preview-error:empty, #budget-note:empty { display: none; }
 .preset-fields { margin-top: 10px; display: grid; gap: 10px; }
 .preset-fields #name-label { margin: 0; }
+#budget-note { margin-top: 10px; }
 #blocks .entry-top { display: grid; grid-template-columns: 14px minmax(0,1fr) auto auto; gap: 9px; }
 #blocks .entry-toggle {
   display: flex; align-items: center; gap: 10px; width: 100%; background: none; border-color: transparent;

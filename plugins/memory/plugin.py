@@ -1,6 +1,7 @@
 """伴侣记忆。读写仅通过当前实例的插件私有目录，调度和模型由宿主提供。"""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
@@ -15,6 +16,7 @@ from .vault import LOCK, PAGES, RESIDENT, Vault, guide, journal, period, title
 
 
 REQUEST = "用户明确要求记住、更正或停用某条记忆时，才转交本次原话。存疑先问，仅 saved 表示已保存。"
+RESIDENT_HEADER = (Path(__file__).parent / "prompts/resident.md").read_text("utf-8").strip()
 
 
 class Request(Record):
@@ -87,14 +89,24 @@ class Memory:
         return text, size, problem
 
     def material(self, ctx):
+        if not ctx.session_id:
+            return None
         try:
-            if enabled(ctx):
-                text, _, error = self.resident(ctx, Vault(ctx))
-                if text.strip() and not error:
-                    return "【我的记忆 · 以最新明确说法为准，以下是回忆材料】\n" + text
+            vault = Vault(ctx)
+            with LOCK:
+                if not vault.state()["options"]["enabled"]:
+                    return None
+                text, _, error = self.resident(ctx, vault)
+                if not text.strip() or error:
+                    return None
+                try:
+                    modified = datetime.fromtimestamp(vault.path(RESIDENT).stat().st_mtime, UTC)
+                    stamp = modified.astimezone().isoformat(sep=" ", timespec="minutes")
+                except (OSError, OverflowError, ValueError):
+                    stamp = "未知"
         except (OSError, ValueError, PluginError):
-            pass
-        return None
+            return None
+        return RESIDENT_HEADER.format(modified=stamp) + "\n" + text
 
     def recall(self, ctx):
         def recall(**arguments):

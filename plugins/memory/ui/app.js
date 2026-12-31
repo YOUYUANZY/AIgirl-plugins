@@ -93,6 +93,11 @@ function draw(files) {
 const states = {running:"整理中", saved:"已保存", no_change:"无需修改", clarify:"需要问清",
                 interrupted:"中途退出", failed:"未完成"};
 const kinds = {daily:"日记", weekly:"周记", monthly:"月记", yearly:"年记", resident:"常驻", request:"委托"};
+function resultLabel(row) {
+  if (row.kind === "daily" && row.status === "saved" && row.target && row.files?.length &&
+      !row.files.includes(row.target)) return "仅更新当前认识";
+  return kinds[row.kind] + " · " + states[row.status];
+}
 const modelStates = {ready:"可用", unconfigured:"未绑定", incompatible:"不支持工具", unavailable:"不可用"};
 const markedText = item => (item.role === "user" ? "我" : companion) + "：" + item.text;
 function activation() {
@@ -150,9 +155,9 @@ function activity() {
       (row.calls == null ? "" : " · " + row.calls + " 次整理请求 · " +
         (row.cost == null ? "费用未知" : "$" + row.cost));
     const detail = row.files?.map(label).join("、") || row.detail || row.target || "";
-    const status = v.interrupted && row === v.running ? "中断" : states[row.status];
+    const status = v.interrupted && row === v.running ? kinds[row.kind] + " · 中断" : resultLabel(row);
     nodeList.append(node("p", row.at.slice(0,16).replace("T"," ") + " · " +
-      (row.auto ? "自动" : "") + kinds[row.kind] + " · " + status + count + "\n" +
+      (row.auto ? "自动" : "") + status + count + "\n" +
       detail + (row.more && !v.replay ? " · 还有后续，请继续整理同一天" : "") + "\n操作 " + row.operation));
   }
   const due = v.due ? " · 下次检查 " + v.due.slice(0,16).replace("T"," ") : "";
@@ -172,7 +177,7 @@ async function poll() {
     activity();
     if (!next.running && !next.queue && !next.replay) {
       if (finished) notice("历史整理已完成 · " + next.last_replay.done + " 项");
-      else if (next.last) notice(kinds[next.last.kind] + " · " + states[next.last.status] +
+      else if (next.last) notice(resultLabel(next.last) +
         (next.last.detail ? " · " + next.last.detail : ""), next.last.status === "failed");
       if (!$("keyword").value) draw(next.files);
       if (doc && !drafts[session]?.[doc.path]) await openFile(doc.path);

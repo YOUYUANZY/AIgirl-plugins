@@ -2,7 +2,9 @@
 
 import json
 from functools import partial
-from harness_host.sdk import ImageCandidate
+from pathlib import Path
+
+from harness_host.sdk import ImageCandidate, MaterialSource
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
@@ -15,6 +17,17 @@ class Query(BaseModel):
 
 
 DESCRIPTION = "按意思或标签找本伴侣的表情，留空可浏览。结合可见图片、用法和对白挑选，合适才用 send_media 发一张。"
+SUGGESTION = (Path(__file__).parent / "prompts/suggestions.md").read_text("utf8").strip()
+
+
+def suggestions(ctx):
+    if ctx.trigger != "normal" or not ctx.turn or not ctx.turn.input:
+        return None
+    if not {"stickers__search", "send_media"}.issubset(tool["tool_id"] for tool in ctx.list_tools()):
+        return None
+    word = library.suggested_word(ctx, ctx.turn.input)
+    if word:
+        return SUGGESTION.format(query=json.dumps({"query": word}, ensure_ascii=False))
 
 
 def finder(ctx):
@@ -76,6 +89,8 @@ def activate(registry):
     registry.command("manage", "global", library.update)
     registry.command("message", "message", library.message_action)
     registry.on("message_published", library.published)
+    registry.context("suggestions", suggestions, when={"preview": True},
+                     source=MaterialSource("表情线索", position="before_current_input"))
     registry.tool(
         "search",
         finder,

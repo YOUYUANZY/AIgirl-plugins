@@ -56,7 +56,6 @@ class Projection(Block):
 
 class History(Block):
     kind: Literal["history"]
-    recent: Positive | None = None
 
 
 class MaterialGroup(Block):
@@ -85,12 +84,27 @@ class Generation(Record):
     max_output_tokens: Positive | None = None
 
 
+def upgrade_preset(value):
+    """只转换读取到的副本。旧条数和轮数无法折算成 Token。"""
+    if not isinstance(value, dict) or not isinstance(value.get("blocks"), list):
+        return value
+    blocks = []
+    for block in value["blocks"]:
+        if isinstance(block, dict) and block.get("kind") == "history":
+            block = {key: item for key, item in block.items() if key != "recent"}
+        blocks.append(upgrade_time_entry(block))
+    result = {**value, "blocks": blocks}
+    result.pop("history_window", None)
+    return result
+
+
 class Preset(Record):
     name: Text
     blocks: list[Entry]
     facts: list[FactDependency] = Field(default_factory=list)
     generation: Generation = Field(default_factory=Generation)
     context_window_tokens: Positive | None = None
+    history_projection: Annotated[bool, Field(strict=True)] | None = None
     reply_delivery: Literal["auto", "tools"] = "auto"
     st_document: STDocument | None = None
     st_profile: Literal["wechat", "scene"] = "scene"
@@ -99,14 +113,12 @@ class Preset(Record):
     @model_validator(mode="before")
     @classmethod
     def upgrade_blocks(cls, value):
-        if isinstance(value, dict) and isinstance(value.get("blocks"), list):
-            value = {**value, "blocks": [upgrade_time_entry(block) for block in value["blocks"]]}
-            if "context_window_tokens" not in value and isinstance(value.get("st_document"), dict):
-                profiles = value["st_document"].get("profiles", {})
-                profile = profiles.get(value.get("st_profile", "scene"), {}) if isinstance(profiles, dict) else {}
-                if isinstance(profile, dict):
-                    value["context_window_tokens"] = profile.get("max_context_tokens")
-            return value
+        value = upgrade_preset(value)
+        if isinstance(value, dict) and "context_window_tokens" not in value and isinstance(value.get("st_document"), dict):
+            profiles = value["st_document"].get("profiles", {})
+            profile = profiles.get(value.get("st_profile", "scene"), {}) if isinstance(profiles, dict) else {}
+            if isinstance(profile, dict):
+                value = {**value, "context_window_tokens": profile.get("max_context_tokens")}
         return value
 
     @model_validator(mode="after")
@@ -199,9 +211,7 @@ def daily_instructions():
 
 
 def read_page(context, *, runtime):
-    records = list(library(context).values())
-    for record in records:
-        record["preset"]["blocks"] = [upgrade_time_entry(block) for block in record["preset"]["blocks"]]
+    records = [{**record, "preset": upgrade_preset(record["preset"])} for record in library(context).values()]
     try:
         bindings = runtime.bindings
     except PluginError as error:
@@ -318,6 +328,7 @@ def resolve(context, option, draft):
     use = MaterialUse(sources=frozenset(block.source for block in sources if block.enabled),
                       positions=frozenset(block.position for block in preset.blocks
                                           if block.enabled and isinstance(block, MaterialGroup)),
+                      history_projection=preset.history_projection,
                       excluded_sources=frozenset(block.source for block in sources if not block.enabled and block.item_id is None))
     return TurnSettings(preset.name, revision, preset.generation.model_dump(exclude_none=True), preset, use,
                         preset.context_window_tokens, active_dependencies(preset, context.trigger), reply_delivery=preset.reply_delivery)
@@ -349,7 +360,6 @@ def assemble_preset(context, preset, inputs, runtime, dependencies):
     explicit_items = {(block.source, block.item_id) for block in sources if block.item_id is not None}
     item_sources = {block.source for block in sources if block.enabled and block.item_id is not None}
     materials = [item for item in inputs if item.kind == "material"]
-    history = [item for item in inputs if item.kind == "history"]
     entries, missing, placed_materials = [], [], set()
     compilation = None
     projections = [block for block in blocks if isinstance(block, Projection)]
@@ -357,7 +367,8 @@ def assemble_preset(context, preset, inputs, runtime, dependencies):
     binding = context.preview_binding
     if (projections or preset.st_document is not None or (binding is not None and "scope" not in binding)
             or any(isinstance(block, Instruction) and block.language != "literal" for block in blocks)):
-        compilation = PresetCompilation(runtime, context, inputs, variables, preset.st_profile if preset.st_document else "wechat", dependencies)
+        compilation = PresetCompilation(runtime, context, inputs, variables,
+                                        preset.st_profile if preset.st_document else "wechat", dependencies)
     for block in blocks:
         if isinstance(block, Projection):
             continue
@@ -373,9 +384,6 @@ def assemble_preset(context, preset, inputs, runtime, dependencies):
                 entries.append("event")
             elif not preset.st_document:
                 entries.append("input")
-        elif isinstance(block, History):
-            chosen = history if block.recent is None else history[-block.recent:]
-            entries.extend(item.ref for item in chosen)
         elif isinstance(block, (Source, MaterialGroup)):
             if isinstance(block, Source):
                 available = [item for item in materials if item.source == block.source]

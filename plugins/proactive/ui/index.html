@@ -20,8 +20,15 @@
 <main hidden>
   <section id="permissions">
     <div class="row">
-      <div><h2>平时也可以来找我</h2><p id="daily"></p></div>
-      <div class="actions"><button id="cancel_daily" hidden>这次先不来</button><button id="dailyOff">关闭</button><button id="dailyOpen">预览并开启</button></div>
+      <div>
+        <h2>平时也可以来找我</h2><p id="daily"></p>
+        <p id="recoveryNote" hidden>按已保存的节奏安排下一次，不补发。这一步不调用模型，到时可能计费。</p>
+      </div>
+      <div class="actions">
+        <button id="reschedule_daily" hidden aria-describedby="recoveryNote">重新安排日常联系</button>
+        <button id="cancel_daily" hidden>这次先不来</button>
+        <button id="dailyOff">关闭</button><button id="dailyOpen">预览并开启</button>
+      </div>
     </div>
     <div class="row">
       <div><h2>聊天里约好联系</h2><p id="appointment"></p></div>

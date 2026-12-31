@@ -183,6 +183,8 @@ function openInsert(input, language, output, owner) {
         value.textContent = sample?.status === "ready" ? JSON.stringify(sample.value,null,2) +
           (sample.truncated ? " …（已截断）" : "") + (sample.count != null ? " · 共 " + sample.count + " 项" : "") :
           ({binding:"变量尚无取值", source:"来源当前不可用", version:"来源版本不符", fact_provider_failed:"来源读取失败"}[sample?.reason || sample?.code] || "当前不可用");
+        if (sample?.status === "ready" && selected.read?.id === "host.history")
+          value.textContent += "\n这里取样的是原始历史。按 Token 上限裁剪后保留的内容请看本轮预览。";
       }
     } catch (error) { if (dialog.open && token === requestVersion && context === targetSequence && revision === editRevision) value.textContent = error.message; }
   };

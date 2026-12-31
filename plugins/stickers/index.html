@@ -6,10 +6,20 @@
   <link rel="stylesheet" href="/native/ui/theme.css">
   <script src="/native/ui/theme.js"></script>
   <link rel="stylesheet" href="style.css">
+  <script src="emoji.js" defer></script>
   <script src="stickers.js" defer></script>
 </head>
 <body>
-<main>
+<div id="picker-tabs" role="group" aria-label="选择表情类型" hidden>
+  <button id="show-emoji" aria-controls="emoji-picker" aria-pressed="true">Emoji</button>
+  <button id="show-stickers" aria-controls="stickers" aria-pressed="false">我的表情</button>
+</div>
+<section id="emoji-picker" aria-label="Emoji" hidden>
+  <div id="emoji-grid"></div>
+  <div id="emoji-categories" role="group" aria-label="Emoji 分类"></div>
+  <p id="emoji-error" role="alert" hidden></p>
+</section>
+<main id="stickers" hidden>
   <header class="topbar">
     <div class="title"><h1 id="heading">表情库</h1><span id="count"></span></div>
     <div class="toolbar">
@@ -74,6 +84,10 @@
       <small id="enabled-state" role="status">立即生效</small>
     </div>
     <div class="fields" id="selection-fields">
+      <div>
+        <label class="check"><input id="candidate-suggestions" type="checkbox" aria-describedby="suggestion-help">按当前消息提示表情线索</label>
+        <p id="suggestion-help">普通聊天里，出现可用表情的标签或梗名时，给模型提示一个消息里的原词。线索不附图，不额外调用模型。模型找图时仍按下面的设置提供候选，可能计费。</p>
+      </div>
       <label>每次最多给模型几张候选图<input id="candidate-count" type="number" min="1" step="1" required></label>
       <label>模型怎样挑表情<select id="candidate-vision"><option value="auto">按模型能力看图</option><option value="text">仅按文字资料挑选</option></select></label>
       <p>看图时，候选缩略图会发给当前聊天模型，产生图片输入用量。动图只给模型看第一帧。</p>

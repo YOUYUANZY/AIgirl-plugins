@@ -14,12 +14,13 @@ from harness_host.sdk import MaterialSource, PluginError, Registrar, TurnOffer
 
 from .plan import (Appointment, Book, Choice, CONFIG, Daily, Id, Minute, Note, Record, ROOT, Settings,
                    conflict, granted, latest, stamp, writing)
-from .schedule import next_due, run
+from .schedule import CONNECTION_FAILED, daily_connection_failure, next_due, run
 
 
 CONTACT = (ROOT / "prompts/contact.md").read_text("utf8").strip()
 OWN = ("只安排下次自发联系。later 用 minutes（本轮结束后几分钟）或 at（带时区的 ISO 时间），"
-       "note 可留线索。wait 等对方先聊，不填时间。用户约定须用 proactive__request。")
+       "note 可留自己想聊的事，分清对方原话和自己的猜测，别把建议写成对方已做的事。"
+       "wait 等对方先聊，不填时间。用户约定须用 proactive__request。")
 REQUEST = ("quote 逐字引用本步用户的明确要求（含指定时间），含糊先问。book 新约、change 改约、"
            "quiet 免打扰至指定时间，用 minutes（发言后几分钟）或 at。wait 等用户先聊，cancel 取消。改约和取消带当前 id 和 revision。"
            "at 和约定截止 until 用带时区的 ISO 时间。仅 saved 表示成功。")
@@ -116,6 +117,33 @@ def edit_appointment(book, edit, now, source=None):
     return {"status": "saved", **response}
 
 
+def daily_recovery(book: Book) -> Edit | None:
+    s = book.state
+    grant = book.grants.get("daily")
+    if (not grant or not grant["enabled"] or grant["paused"] or grant.get("reason") or
+            s.grants != book.enabled or s.daily or s.pending or s.choice or s.change or s.seeking or
+            (s.unanswered and s.settings.unanswered == "wait")):
+        return None
+    row = next((r for r in s.recent if r.get("job") == "daily"), None)
+    if not row or row.get("first") or not row.get("operation"):
+        return None
+    turn = book.ctx.operation(row["operation"])
+    if not daily_connection_failure(turn):
+        return None
+    last = latest(book.ctx)
+    if last.get("id") != s.cursor:
+        return None
+    if "cursor" in row:
+        if row["cursor"] != s.cursor:
+            return None
+    elif last:
+        # 旧版未记录派发时的末条消息，只在时间能证实没有后续发言时允许重排。
+        created, started = stamp(last.get("created_at")), stamp(turn.get("started_at"))
+        if not created or not started or created >= started:
+            return None
+    return Edit(id=row["operation"], revision=s.revision)
+
+
 @writing
 def command(ctx, args, *, name):
     book = Book(ctx)
@@ -123,6 +151,13 @@ def command(ctx, args, *, name):
     s = book.state
     if s.change:
         raise PluginError("proactive_changing", "正在核对上次修改，请稍后刷新", 409)
+    if name == "reschedule_daily":
+        if parse(Edit, args) != daily_recovery(book):
+            raise conflict()
+        s.schedule(now)
+        s.record(now, "已重新安排日常联系", ctx.operation_id, job="daily")
+        book.save()
+        return {"status": "saved", "model_calls": 0}
     if s.grants != book.enabled:
         book.bind(now)
     if name == "bind":
@@ -250,15 +285,43 @@ def quote(ctx, appointment):
     return appointment.note
 
 
-def conversation(ctx, s):
-    """普通输入的历史上界早于本次用户发言，不使用已被这条发言重置的实时计数。"""
+def opening_ids(ctx, s):
+    """以实际发布的首条为准。用户接话时，上一轮可能已发布但尚未结算。"""
     known = {row["first"] for row in s.recent if row.get("first")}
-    if s.pending:
+    if s.pending and ctx.trigger == "normal":
         job = ctx.operation(s.pending.operation) or {}
         reply = (job.get("result") or {}).get("reply_operation_id")
         result = (ctx.operation(reply) or {}).get("result") if reply else None
         if result and result.get("assistant_ids"):
             known.add(result["assistant_ids"][0])
+    return known
+
+
+def opening_projector(ctx):
+    if not ctx.session_id or (ctx.trigger == "event" and not ctx.turn_jobs):
+        return None
+    if ctx.trigger == "normal" and not granted(ctx.turn_grants()):
+        return None
+    openings = {"history:" + key for key in opening_ids(ctx, Book(ctx).state)}
+    if not openings:
+        return None
+
+    def project(step, placements):
+        remaining = openings.copy()
+        notes = []
+        for place in placements:
+            ref = place["source_refs"][0]
+            if ref in remaining and step["sources"][ref]["role"] == "assistant":
+                notes.append({"target": place["id"], "side": "before", "text": "这一轮是你主动开的头。"})
+                remaining.remove(ref)
+        return notes
+
+    return project
+
+
+def conversation(ctx, s):
+    """普通输入的历史上界早于本次用户发言，不使用已被这条发言重置的实时计数。"""
+    known = opening_ids(ctx, s)
     if not known:
         return []
     before = None
@@ -301,7 +364,7 @@ def material(ctx):
             if ap and ap.revision == claim.revision:
                 lines.append(f"约好在 {local(ap.at)} 联系。{quote(ctx, ap)}")
         elif s.daily and s.daily.id == claim.target_id and s.daily.note:
-            lines.append("上次想起的事：" + s.daily.note)
+            lines.append("你上次留给自己的念头（可能有猜测，请核对后续）\n" + s.daily.note)
         return "\n".join(lines)
     if not granted(ctx.turn_grants()):
         return None
@@ -322,6 +385,12 @@ def page(ctx):
     book = Book(ctx)
     s = book.state
     data = s.model_dump(mode="json", include={"settings", "daily", "recent", "unanswered"})
+    recovery = daily_recovery(book)
+    data["daily_recovery"] = recovery.model_dump() if recovery else None
+    for row in data["recent"]:
+        row.pop("cursor", None)
+        if recovery and row.get("operation") == recovery.id:
+            row["label"] = CONNECTION_FAILED
     if book.enabled.get("daily") != s.grants.get("daily"):
         data["daily"] = None
     elif s.daily and s.daily.at:
@@ -350,7 +419,8 @@ def activate(registry: Registrar):
                       title=title, description=description, args_schema=schema, definition_mode="declared",
                       produces_media=False)
     registry.context("contact", material, when={"preview": True}, event=True,
-                     source=MaterialSource("主动会话", position="before_current_input"))
+                     source=MaterialSource("主动会话", position="before_current_input"),
+                     history_projector=opening_projector)
     registry.page_data(page)
-    for name in ("bind", "configure", "appointment", "cancel", "cancel_daily"):
+    for name in ("bind", "configure", "appointment", "cancel", "cancel_daily", "reschedule_daily"):
         registry.command(name, "session", partial(command, name=name), control=True)

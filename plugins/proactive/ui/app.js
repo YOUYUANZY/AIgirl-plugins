@@ -203,7 +203,10 @@ function jobStatus(job) {
   const info = [grant.reason ? "配置已变化，请重新授权" : grant.paused ? "已暂停" : "已开启"];
   if (job === "daily" && !grant.paused && !grant.reason) {
     const next = view.daily;
-    if (next?.kind === "wait") info.push("等你先聊");
+    if (view.daily_recovery) {
+      info.push("上次日常联系时模型连接失败，未发送消息");
+      $(job).className = "paused";
+    } else if (next?.kind === "wait") info.push("等你先聊");
     else if (next?.next) info.push("下次预计 " + local(next.next));
     else if (next?.at) info.push("免打扰后重新计算");
     else info.push("暂无下次安排");
@@ -235,6 +238,7 @@ async function refresh() {
   $("schedule").hidden = !allowed && !view.appointments.length;
   $("new").hidden = !allowed;
   $("cancel_daily").hidden = !view.daily?.at;
+  $("reschedule_daily").hidden = $("recoveryNote").hidden = !view.daily_recovery;
   label("automatic", "日常联系开启时，伴侣会在普通聊天结束约 " + defaults.initial_min + " 至 " +
     defaults.initial_max + " 分钟后考虑是否来聊，之后按交流情况调整。");
   displayPreferences();
@@ -363,6 +367,22 @@ $("clear").onclick = () => {
   editPreferences();
 };
 $("cancel_daily").onclick = () => action(() => command("cancel_daily",{id:view.daily.id}),"已取消这次日常安排，等你先聊");
+$("reschedule_daily").onclick = () => action(async current => {
+  try {
+    await command("reschedule_daily", view.daily_recovery);
+  } catch (error) {
+    if (current() && error.code === "proactive_conflict") await refresh();
+    throw error;
+  }
+  if (!current()) return;
+  $("reschedule_daily").hidden = $("recoveryNote").hidden = true;
+  try {
+    await refresh();
+    if (current()) notice("已重新安排日常联系，本次未调用模型。");
+  } catch {
+    if (current()) notice("已重新安排日常联系，请刷新查看最新时间。");
+  }
+});
 $("pause").onclick = () => action(() => control($("pause").textContent === "恢复全部" ? "resume" : "pause"),"已更新所有伴侣的暂停状态");
 $("refresh").onclick = () => action(refresh);
 window.addEventListener("message", ({source,data}) => {

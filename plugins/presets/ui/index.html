@@ -75,10 +75,11 @@
         </div>
         <ol id="blocks"></ol>
         <details id="preset-settings">
-          <summary>预设名称与发送设置</summary>
+          <summary>预设名称、发送方式与 Token 上限</summary>
           <div class="preset-fields">
             <label>即时回复发送方式<select id="reply-delivery"><option value="auto">允许正文直接发送</option><option value="tools">通过工具发送</option></select></label>
-            <label>总上下文上限（Token）<input id="window-limit" type="number" step="1" min="1" placeholder="跟随所选模型的最大窗口"></label>
+            <label>总上下文上限（Token）<input id="window-limit" type="number" step="1" min="1" placeholder="留空跟随模型" aria-describedby="window-help"></label>
+            <p class="muted" id="window-help">总上限包含输入和预留输出。留空跟随模型，填写后取预设和模型已知上限中的较小值。旧版的条数、轮数和停顿设置不再生效，输入可能增加。建议先复制预设，再预览请求。</p>
           </div>
         </details>
         <div id="st-layout" hidden></div>
@@ -117,6 +118,7 @@
           <span id="preview-hint" class="muted" role="status"></span>
           <button id="preview" type="button">预览请求</button>
         </div>
+        <p class="muted" id="budget-note" role="status"></p>
         <ol id="outline"></ol>
         <details id="full-preview" hidden>
           <summary>完整请求与用量明细</summary>
@@ -128,7 +130,7 @@
   </main>
   <dialog id="insert-dialog" aria-labelledby="insert-title">
     <h2 id="insert-title">插入</h2>
-    <input id="insert-search" type="search" aria-label="查找可用内容" placeholder="搜索名称、字段或函数" autofocus>
+    <input id="insert-search" type="search" aria-label="查找可用内容" placeholder="搜索名称、字段或函数">
     <select id="insert-results" size="8" aria-label="可用内容"></select>
     <p id="insert-source" class="muted"></p>
     <div id="insert-source-guide"></div>
@@ -144,7 +146,7 @@
   <dialog id="confirm" aria-labelledby="confirm-title">
     <h2 id="confirm-title"></h2><p id="confirm-text"></p>
     <footer class="actions">
-      <button id="cancel" type="button" autofocus>取消</button>
+      <button id="cancel" type="button">取消</button>
       <button id="continue" class="danger" type="button">继续</button>
     </footer>
   </dialog>

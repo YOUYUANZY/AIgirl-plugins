@@ -2,20 +2,41 @@
 
 [简体中文](../../../plugins/real_time/README.md)
 
-Once enabled, keep chatting as usual. If the last message was at 12:30 and you return at 14:30, the model receives a line like the one below. It stays out of the visible conversation.
+Once **现实时间** is enabled, keep chatting as usual. The plugin works without **预设**. If you send a message at 23:59 and another at 00:01, the model receives a line like this before your second message.
 
-> 现实时间 2026-12-24 14:30+08:00 星期四，距上一条消息约 2 小时。
+> 现实时间 2026-12-24 00:01+08:00 星期四
 
-It gives the local date, time, UTC offset, weekday and approximate gap. The default threshold is **10 minutes**. The line is omitted on the first chat, when a timestamp is missing or unreliable, or when a clock change produces a negative gap.
+The hint is part of the model input. It leaves the conversation, message text and visible time dividers unchanged.
 
-## Check a preset
+## When the model sees the time
 
-The default layout puts this line before your input. In **预设**, keep **发送前材料** enabled or place **现实时间** separately. Preview uses the current time to calculate the gap.
+Open **插件 → 插件页面 → 现实时间**. All three switches are on by default and can be changed independently.
 
-If the source appears under **未带入**, select it to see why. When the whole group is off, **只加这一项** brings back time alone. Preview the full preset again to verify the result. Templates can still use their own local time and message timestamp fields.
+| Setting | What the model receives |
+| --- | --- |
+| 当前时间 | The local date and time when a chat starts, when the local calendar date changes, or when at least **10 minutes** have passed since the last published message. |
+| 历史分段 | A timestamp before the first visible history message, such as “历史时间 2026-12-23 23:59”. Later messages get another marker when the date changes or the same interval is reached. If the history window shrinks, the plugin recalculates the markers for the remaining messages. |
+| 允许伴侣查询时间 | An optional tool, `real_time__get_time`, that takes no arguments. It reads the local clock when called and returns the date, time to the second, UTC offset and weekday. |
 
-## How timing works
+The host supplies the time when your companion initiates a conversation, even if **当前时间** is off. The tool requires a model that supports tools and must be enabled in **工具管理**. Proactive conversations also need permission to use that tool. Turning the plugin’s tool switch off makes it unavailable even when enabled in the tool manager.
 
-The plugin measures from the previous published message to the arrival of your first message in the batch. Queueing, waiting for more messages and model processing time are excluded. The first step adds the hint once, and subsequent steps keep it. The hint counts toward input tokens.
+If your companion started checking in before this plugin supported proactive conversations, the existing permission can exclude history timestamps. Keep **历史分段** and the local time material enabled in the preset. Follow the [check-in instructions](proactive.md#picking-up-an-earlier-conversation) to review and renew the affected permission. Everyday check-ins and appointments have separate permissions. History timestamps work even if the clock query tool is off.
 
-Set `minimum_gap_minutes` to a nonnegative integer in [config.toml](../../../plugins/real_time/config.toml) and restart the app. With `0`, the plugin supplies time whenever it can calculate a nonnegative gap.
+## Change the interval and formats
+
+Enter the interval in minutes. In ordinary chat, it runs from the preceding published message to the arrival of the first message in your batch. Queueing, waiting for more input and generating replies do not extend the interval. Later steps in the same reply keep the initial hint. If a timestamp is missing or the clock moves backwards, the plugin skips that comparison. Use `0` to show a hint for every valid interval.
+
+Edit the two formats separately. The previews use the local time when the page opened. For example, `YYYY年MM月DD日 dddd HH:mm` can produce “2026年12月24日 星期四 14:30”.
+
+- Include year `YYYY`, month `MM`, day `DD`, hour `HH` and minute `mm` exactly once each.
+- Optionally add seconds `ss`, weekday `dddd` and UTC offset `Z` once each. Use up to 64 characters on one line. Spaces, common punctuation and the Chinese date and time separators 年月日时点分秒 are supported.
+
+Select **保存设置** to apply changes to all companions from the next turn. **恢复默认** fills in the defaults for you to save. Unsaved changes survive switching pages in the same window and are lost on reload or close. Defaults come from [config.toml](../../../plugins/real_time/config.toml) until the first save. Saved settings live in the plugin’s private storage and survive uninstalling and reinstalling the plugin.
+
+Previewing formats, saving settings and reading the clock make no model calls. Hints and tool definitions consume input tokens. A model step after a tool result may incur a charge.
+
+## Using presets
+
+Keep **发送前材料** enabled or add **现实时间** (`real_time.local_time`) separately. Excluding this source removes both the current hint and history markers. The tool has its own switch.
+
+Under **历史**, the **自动** option for **插件历史标注** gives an enabled per-message template priority. Choose **始终带入** to include both. History markers can appear in a preview even when the current hint is absent. Existing templates retain their own time fields and wording.

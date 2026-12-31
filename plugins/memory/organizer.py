@@ -15,6 +15,17 @@ def ready(ctx):
     return ctx.model_use_status("organize")["status"] == "ready"
 
 
+def rejected_write(output):
+    # 参数解析失败时，请求可能没有进入 Work 的写入工具。
+    writes = {"create_file", "edit_file"}
+    for message in output:
+        if isinstance(message, ToolMessage) and message.status == "error" and message.name in writes:
+            return True
+        if any(call["name"] in writes for call in getattr(message, "invalid_tool_calls", ())):
+            return True
+    return False
+
+
 def outcome(work, output):
     if not output:
         raise PluginError("memory_no_result", "整理器未给出处理结果", 409)
@@ -38,12 +49,17 @@ def outcome(work, output):
         raise PluginError("memory_unread", "未读本批对话，保留进度", 409)
     if work.kind in ("weekly", "monthly", "yearly") and not work.read_sources:
         raise PluginError("memory_unread", "未读取下级记录，保留进度", 409)
-    if summary.startswith("SKIP"):
+    lines = [line.strip() for line in summary.splitlines()]
+    if "CURRENT_ONLY" in lines:
+        if (summary.startswith("SKIP") or lines[-1] != "CURRENT_ONLY" or lines.count("CURRENT_ONLY") != 1
+                or not work.only_current_drafts or rejected_write(output)):
+            raise PluginError("memory_unconfirmed", "仅更新当前认识的声明与写入回执不符，未保存", 409)
+    elif summary.startswith("SKIP"):
         return {"status": "no_change", "detail": summary[4:].strip()[:240]}, {}
-    if not work.changes or work.task.get("target") and work.task["target"] not in work.changes:
+    elif not work.changes or work.task.get("target") and work.task["target"] not in work.changes:
         raise PluginError("memory_unconfirmed", "没有目标文稿的修改回执，未保存", 409)
     return {"status": "saved", "files": sorted(work.changes),
-            "refresh": "REFRESH" in summary.splitlines()}, work.changes
+            "refresh": "REFRESH" in lines}, work.changes
 
 
 class Organizer:

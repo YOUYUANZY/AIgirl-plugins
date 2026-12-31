@@ -13,7 +13,23 @@ Pick a companion in chat and open **插件 → 主动会话**. Both options star
 
 Use an interactive chat model with tool support. Choose **预览并开启** for the option you want, then review the role, model, chat context, tools and external destinations. Set daily limits for attempts, turns with sent messages and media use separately for each option. **Blank means unlimited.** Confirm and check the card’s permission status. Saving preferences alone leaves permissions unchanged.
 
-**Even a silent turn may cost money.** Reading tool results can take additional model steps. Services such as speech synthesis may charge separately. Check the operation ID in **最近结果** and usage in **费用**. To change tools or limits, open **查看授权** and enable the option again. This resets the everyday schedule or requires you to reconfirm each previous appointment.
+**Even a silent turn may cost money.** Reading tool results can take additional model steps. Services such as speech synthesis may charge separately. Check the operation ID in **最近结果** and usage in **费用**. To change tools or limits, open **查看授权** and enable the option again. Renewing everyday contact replaces the next check-in plan, including a choice to wait for you. Only renewing appointment permissions requires you to reconfirm old appointments.
+
+## After a model connection failure
+
+**最近结果** distinguishes a decision to stay silent (**这次选择了安静**) from a connection failure before any message went out (**日常联系时模型连接失败，未发送消息**). A silent turn follows the usual scheduling rules. A failed connection is never retried automatically.
+
+If the last everyday check-in failed to connect before sending anything and no new check-in is scheduled, choose **重新安排日常联系** next to **平时也可以来找我**. This schedules a new check-in using the saved pace. It makes no model call and sends no missed messages. Permissions, tools, limits and appointments stay intact. Quiet hours and daily limits still apply. The later model request may incur charges.
+
+The button appears only when the failure can be verified, permission is active, and there are no newer messages or pending changes or turns. It stays hidden when your companion is waiting for you to speak, part of a message sequence was sent, a different error occurred or an appointment was missed. Refresh to check changes made in another window.
+
+## Picking up an earlier conversation
+
+When a recent check-in is still in **最近结果** and its first message is visible to the model, AIgirl marks that opening in the model input. A series of messages gets one marker. Silent turns get none. The markers leave chat bubbles unchanged. Keep the **主动会话** material and plugin history annotations enabled in your preset.
+
+The prompt asks your companion to check what you said later before bringing something up again. For example, suggesting a walk gives your companion no reason to assume you went outside. Your companion can talk about an interest, pick up a shared joke or leave space after a goodnight. Elapsed time helps with timing but cannot tell your companion what you did. These hints use a few input tokens in the existing request. The model can still misunderstand.
+
+If timestamps appear in regular chat but are missing from check-ins, expand the history under **运行日志 → 模型调用 → 输入消息**. An older permission may exclude [Local time](real_time.md). Open **查看授权** for the affected option, review the proposed context, tools and limits, then enable it again. The preview shows the proposed permissions. History timestamps work even with the clock query tool unchecked.
 
 ## Change the pace or pause
 

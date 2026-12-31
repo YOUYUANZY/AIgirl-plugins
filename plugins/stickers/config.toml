@@ -4,3 +4,8 @@ order = ["less", "match", "rotation"]
 word_weight = 8
 pair_weight = 1
 vision = "auto"
+suggestions = false
+
+[suggestion_limits]
+input_chars = 240
+word_chars = 12

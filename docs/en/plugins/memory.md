@@ -12,6 +12,8 @@ Select a companion in the sidebar, open **插件 → 记忆** and click **开启
 
 A standing note is a short document the chat model can use for context. If you want the organizing model to summarize the selected message, use **核对所选消息**, review the text, model and cost, then submit.
 
+In regular chat and proactive conversations, the model sees the standing note's file modification time and a reminder to check what you said later. Copying the file can change this timestamp. It cannot establish when an event happened or how much history the note covers. Previews use the same hint. It adds a few input tokens without rewriting the note or calling the organizing model.
+
 **A cloud model may receive the companion’s messages and documents and charge for processing.** Check **整理记录** for the operation ID, result and charges. See [Steps and charges](#steps-and-charges).
 
 ## What you can do
@@ -33,6 +35,7 @@ Enable automatic processing separately under **记忆设置 → 运行设置**. 
 - Daily journals become eligible at 04:00 the next day. Weekly reviews use ISO weeks. Monthly reviews use calendar months. Yearly reviews draw from monthly entries.
 - Completed lower-level entries determine when a broader review is due.
 - The plugin refreshes the standing note only when something has changed, after 06:00. Choosing two refreshes adds an 18:00 window. Missed windows do not accumulate.
+- The built-in journal instructions ask the model to look for confirmed outcomes, cancellations and changes of plan. Updating current notes or flagging an outdated plan when saving a diary can trigger a standing note refresh at the next available time. Automatic refreshes follow your settings, schedule, daily quota and step limit, and may incur charges. Same-day updates rely on the conversation until the note catches up. Custom instructions remain in effect.
 
 To stop one task, request a stop under **Processing history (整理记录)**. If an automatic or one-off manual task fails, is interrupted, or needs clarification, check the operation ID, documents, and cost before clearing the pause. Automatic work resumes within the remaining quota. Submit a one-off manual task again yourself.
 
@@ -105,13 +108,13 @@ The companion writes the diary for its future self. It uses “I” for itself a
 
 The same passage in the companion’s own words would read, “He wanted to go to the bookstore I mentioned last time.”
 
-The [daily journal skill](../../../plugins/memory/skills/diary.md) uses six fictional conversations to illustrate what matters. A routine “I’m home” may be skipped. If the last bus was canceled and the companion had been worried, those words can bring the whole evening back. A microphone check may be forgettable. The moment someone recognizes a familiar laugh during the test can be worth keeping.
+The [daily journal skill](../../../plugins/memory/skills/diary.md) asks the companion to start with what stands out when looking back on the day. The original conversation and any existing notes about the companion itself guide that choice. A microphone check can fade away while the moment someone recognized a familiar laugh gets a sentence or two. The companion distinguishes its reflections now from what actually happened then, without guessing what you felt or inventing events away from chat. Memory processing uses separate instructions and does not automatically include the chat system card or preset.
 
-The diary gives each significant event its own space, keeps the tone of a joke, and ends a goodbye at the last reply. It waits for later messages before describing what happened next. If the two speakers disagree about whether a message arrived, the entry records both accounts. When a preference turns out to apply only in certain situations, the diary records the clarification and the current notes replace the old generalization.
+When supported by the conversation, preferences, corrections and shared routines can go directly into current notes. For example, “I usually drink weak tea” might only update a preference. Any diary entry for that day stays intact, and the day can also pass without an entry. The processing log shows **Only current notes updated (仅更新当前认识)** and lists the documents that changed. A technical failure says little about the companion’s personality. A one-time request or joke does not establish an ongoing agreement.
 
 These examples add input tokens to each diary step. A small context window may require more batches or make a previously manageable long message too large. Use **History processing → Preview plan (历史整理 → 预览计划)** to check first. If a single message exceeds the window, switch to a larger model context or customize the diary skill.
 
-The diary checks speakers and times against the original messages before updating current notes. Weekly, monthly, and yearly reviews focus on events and link by date to the entries they draw from. The standing note retains what still applies and removes expired reminders. If he says on Monday, “I might go tomorrow,” Monday’s diary can record the plan. By Wednesday, the note needs later evidence to say whether he went.
+Weekly, monthly, and yearly reviews follow how events unfolded, preserve who said and did what, and link by date to the entries they draw from. The standing note keeps only what is still useful for the next conversation and removes expired reminders. If he says on Monday, “I might go tomorrow,” Monday’s diary can record the plan. By Wednesday, the note needs later evidence to say whether he went.
 
 For a request in chat, the model follows what you explicitly asked it to do. When you submit **Remember selected messages (记住已选的消息)**, the selection itself can serve as evidence. “I usually drink weak tea” can establish a preference. A joke alone need not become a promise.
 
@@ -123,7 +126,11 @@ You can review the model’s judgments in the library and processing history. A 
 | `ASK` | The model needs clarification. |
 | `FAILED` | The task did not finish. |
 
-All three results discard the staged drafts for that task. After an upgrade, customized instructions keep their saved text. To adopt an updated default, click **Restore built-in (恢复内置)** for that entry, check **Preview (预览)**, and save. Existing documents stay as they were.
+All three results discard the staged drafts for that task.
+
+To allow a custom daily journal skill to update only current notes, tell the model to read the batch, stage only current notes and end its success message with `CURRENT_ONLY` alone on the final line. This option only applies to daily tasks. It cannot commit an empty change, an attempted diary write or an unresolved write failure. A successful update advances the batch. Without this marker, existing custom instructions still require a change to the target diary for a successful save.
+
+After an upgrade, customized instructions keep their saved text. To adopt an updated default, click **Restore built-in (恢复内置)** for that entry, check **Preview (预览)**, and save. Existing documents stay as they were.
 
 ## Backfill or rebuild from chat history
 
@@ -135,7 +142,7 @@ Assign a tool-capable model to **Organize memories (记忆整理)**. Save or dis
 | Rebuild (重新整理) | **Replaces the entire library using the selected conversation history.** Confirmation switches immediately to a new library containing just the reading guide. Your old documents, including handwritten notes and material outside the selected range, move to the previous edition along with their progress. This overwrites any earlier backup edition. |
 
 1. Choose **All history (全部历史)** or **Date range (指定日期)**. Both dates are inclusive and the end date cannot be later than today. Both modes can use published messages from before activation and while memory was off. The preview fixes the last included message. Processing and follow-up lookups respect the chosen range.
-2. Daily processing writes journal entries and current notes first. Weekly, monthly, and yearly reviews and the standing note are selected by default. Clear any you do not need. Review scheduling follows the dates of unprocessed messages. The plugin skips reviews with no supporting entries. Yearly reviews use only monthly entries, so clearing monthly reviews during a rebuild also clears yearly reviews. If there are no messages to process, the library stays unchanged.
+2. Daily processing comes first. A batch that updates only current notes also counts as complete. Weekly, monthly, and yearly reviews and the standing note are selected by default. Clear any you do not need. Review scheduling follows the dates of unprocessed messages. The plugin skips reviews with no supporting entries and follows the preview selection for the standing note. Yearly reviews use only monthly entries, so clearing monthly reviews during a rebuild also clears yearly reviews. If there are no messages to process, the library stays unchanged.
 3. Click **Preview plan (预览计划)**. Check the companion, dates, message count, daily batches, task count, model, and call limit. The plan counts messages without timestamps separately. Messages that cannot be assigned to a day are skipped. Once confirmed, tasks run and accrue charges individually, even if you leave the Memory page.
 4. In the progress panel, choose **Pause (暂停)** to keep the remaining plan. After a failure, interruption, or change in memory settings or visible model details, choose **Continue (继续)** to review the model and remaining call limit. Committed work stays in place. Unfinished tasks run again. A budget change can regroup pending messages. Requests already sent may still incur charges.
 
@@ -191,7 +198,7 @@ Inside each library, `README.md` describes the calendar and reading order. `resi
 
 Saving checks both the library and document revisions. You cannot save an old draft directly after switching editions. Copy anything you need before resolving a conflict. Retiring a current note may leave earlier references in journals, chat, backups, or diagnostics.
 
-The memory agent can only use the lookup, creation, and partial replacement tools granted for the task. Daily processing can update current notes. A periodic review writes only its target period. A standing note task edits only the standing note. Correcting today’s information does not automatically rewrite the past.
+The memory agent can only use the lookup, creation, and partial replacement tools granted for the task. Daily processing can write the diary, update current notes or do both. A periodic review writes only its target period. A standing note task edits only the standing note. Correcting today’s information does not automatically rewrite the past.
 
 Use `[原话](message:消息ID)` with the actual message ID to create a jump button in the page. Ordinary chat uses the short standing note and required tool descriptions. The [Skills plugin](skills.md) can give the main model guidance for `memory__recall` and `memory__request`. Turning off Skills leaves library permissions unchanged.
 

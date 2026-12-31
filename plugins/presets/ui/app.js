@@ -6,7 +6,7 @@ const roleNames = {system: "系统", user: "用户", assistant: "助手"};
 const languages = {literal: "原文", st: "ST 宏", ejs: "EJS"};
 const outputs = {text: "正文", messages: "消息列表"};
 const slots = [
-  {kind: "role"}, {kind: "materials", position: "before_history"}, {kind: "history", recent: null},
+  {kind: "role"}, {kind: "materials", position: "before_history"}, {kind: "history"},
   {kind: "materials", position: "before_current_input"}, {kind: "input"},
 ];
 let sequence = 0;
@@ -109,6 +109,7 @@ function clearPreview() {
   byId("sample").removeAttribute("aria-invalid");
   byId("preview-hint").textContent = "查看带入内容与顺序";
   byId("preview-status").textContent = "";
+  byId("budget-note").textContent = "";
   byId("model-limits").textContent = "";
   updateSummaries();
 }
@@ -175,9 +176,9 @@ function blockHelp(block) {
         ? ["收集插件指定放在历史前的材料，如技能和常驻记忆。已单独列出的来源或条目由自己的开关控制，不会重复加入。",
           '<material source="skills.guides" title="技能">询问往事时先查原话。</material>']
         : ["收集插件指定放在本轮输入前的材料，如现实时间。只有本轮有内容时才会出现。上下移动可改变它在请求中的位置。",
-          '<material source="real_time.local_time" title="现实时间">距上次聊天约 2 小时。</material>'];
+          '<material source="real_time.local_time" title="现实时间">现实时间 2026-12-24 14:30+08:00 星期四</material>'];
     case "history":
-      return ["按时间顺序放入以往的用户和伴侣消息。上下文不足时先移出较早的对话。关闭此项不会删除聊天记录。",
+      return ["按时间顺序放入以往的用户和伴侣消息。总 Token 预算不足时先移出较早的整组对话。展开此项可设置总上限。关闭此项不会删除聊天记录。",
         "用户　明天一起去看展吧。\n伴侣　好呀，我想看摄影展。"];
     case "input":
       return ["普通聊天放入对方这次发来的消息，预览时使用样例消息。主动联系时放入宿主事件。此项必须保留一次，不能关闭或移除。",
@@ -191,7 +192,7 @@ function blockHelp(block) {
     case "timeline":
     case "projection":
       return ["每个模型步骤按实际保留的消息执行随消息模板，在指定消息前后添加标注。标注不会写进原聊天记录。",
-        '<annotation title="时间">间隔 20 分钟</annotation>'];
+        '<annotation title="时间">2026-12-24 14:30</annotation>'];
   }
 }
 
@@ -264,7 +265,8 @@ async function previewSource(source, itemId, guide) {
   const text = byId("sample").value;
   const block = {kind: "source", source: source.id, item_id: itemId};
   // 单独取样也能查看未添加或关闭的来源，不执行编辑中的模板。
-  const draft = {name: "单独预览材料", blocks: [block, {kind: "input"}]};
+  const history = source.history_projection && !itemId ? [{kind: "history"}] : [];
+  const draft = {name: "单独预览材料", blocks: [...history, block, {kind: "input"}]};
   const result = node("div", null, "source-sample");
   result.setAttribute("role", "status");
   const contents = node("div", "读取中…", "source-text");
@@ -279,6 +281,10 @@ async function previewSource(source, itemId, guide) {
     if (context !== targetSequence || !result.isConnected) return;
     const rows = plan.materials.filter(item => item.source === source.id &&
       (itemId == null || item.item_id === itemId || item.status === "pending"));
+    if (history.length) {
+      const notes = plan.messages.filter(item => item.source === source.id && item.kind === "text");
+      rows.unshift(...notes.map(item => ({text: excerpt(item)})));
+    }
     contents.replaceChildren(...rows.map(item => {
       const body = item.status === "pending" ? "仅在正式聊天时生成" : item.text ?? "来源不允许预览正文";
       const row = node("div");
@@ -533,6 +539,7 @@ function loadDraft(record, source, restored) {
   byId("variable-defaults").value = restored?.variables ?? JSON.stringify(draft.variables ?? draft.st_document?.variables ??
     {local: {}, global: {}}, null, 2);
   baseline = restored?.baseline ?? JSON.stringify(snapshot());
+  if (restored && !stale() && baseline === JSON.stringify(snapshot())) forgetCurrent();
   const name = byId("name-label");
   const advanced = byId("preset-settings");
   advanced.open = Boolean(record && record.preset.name !== draft.name);
@@ -563,7 +570,19 @@ function importDraft(preset) {
   changeDraft();
 }
 
+function removeLegacyHistoryLimits(preset) {
+  delete preset.history_window;
+  for (const block of preset.blocks) if (block.kind === "history") delete block.recent;
+}
+
 function restoreDraft(state) {
+  // 窗口中的旧草稿不经过导入接口。同步清理比较基准，避免撤回编辑后仍提示未保存。
+  removeLegacyHistoryLimits(state.draft);
+  if (state.baseline) {
+    const original = JSON.parse(state.baseline);
+    removeLegacyHistoryLimits(original.draft);
+    state.baseline = JSON.stringify(original);
+  }
   const current = library.presets.find(item => item.id === state.id);
   const original = state.id ? {id: state.id, revision: state.revision, preset: current?.preset ?? state.draft} : null;
   loadDraft(original, state.draft, state);
@@ -772,6 +791,9 @@ function renderPreview(plan) {
     (missing.length ? ` · 本轮无材料：${missing.join("、")}` : "") +
     (diagnostics.length ? ` · ${diagnostics.join(" · ")}` : "");
   const budget = plan.context_budget;
+  byId("budget-note").textContent = "Token 总上限 " + (budget.window_tokens ?? "未知") +
+    " · 预计输入 " + budget.estimated_input_tokens + " · 预留输出 " + (budget.reserved_output_tokens ?? "未知") +
+    (budget.over_by ? " · 超出 " + budget.over_by + " Token" : "");
   byId("preview-costs")?.remove();
   const breakdown = document.createElement("details");
   breakdown.id = "preview-costs";
@@ -786,10 +808,7 @@ function renderPreview(plan) {
   }
   byId("preview-status").after(breakdown);
   const firstAt = budget.first_history_at ? new Date(budget.first_history_at).toLocaleString() : budget.first_history_id;
-  byId("preview-status").textContent += " · 窗口 " + (budget.window_tokens ?? "未知") +
-    " · 预计输入 " + budget.estimated_input_tokens + " Token（含工具 " + budget.estimated_tool_tokens + "）" +
-    " · 预留输出 " + (budget.reserved_output_tokens ?? "未知") +
-    (budget.over_by ? " · 超出 " + budget.over_by + " Token" : "") +
+  byId("preview-status").textContent += " · 工具预计占用 " + budget.estimated_tool_tokens + " Token" +
     (firstAt ? " · 最早保留 " + firstAt : "") +
     (budget.unknown_tool_schemas?.length ? " · 部分工具参数在正式调用时计入" : "");
   if (plan.reply_delivery) byId("preview-status").textContent += plan.reply_delivery === "tools" ? " · 通过工具发送" : " · 允许正文直接发送";

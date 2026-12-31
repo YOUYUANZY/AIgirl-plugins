@@ -9,7 +9,7 @@ from langchain_core.tools import tool
 from harness_host.sdk import PluginError
 
 from .history import capacity, messages
-from .vault import CURRENT, RESIDENT, period
+from .vault import CURRENT, RESIDENT, period, revision
 
 
 def inputs(kind, target, files):
@@ -39,6 +39,7 @@ class Work:
             self.writable.add(RESIDENT)
         self.files = inputs(self.kind, target, vault.files())
         self.changes = {}
+        self.pending_writes = set()
         self.expected = {}
         self.read_paths = set()
         self.history_read = False
@@ -48,6 +49,14 @@ class Work:
     def read_sources(self):
         # 已有回顾也能先读后改，但读过目标本身不能替代核对下级材料。
         return self.read_paths.intersection(self.files)
+
+    @property
+    def only_current_drafts(self):
+        # 同一路径重试成功才解除失败。日记暂存成功或尝试失败，都不能改称只更新现状。
+        return (self.kind == "daily" and not self.pending_writes and bool(self.changes)
+                and self.changes.keys() <= CURRENT.keys()
+                and all(revision(self.state, text.encode()) != self.expected[path]
+                        for path, text in self.changes.items()))
 
     def available(self):
         names = self.files[:self.limits.page_size]
@@ -82,6 +91,7 @@ class Work:
         if path == RESIDENT and self.ctx.estimate_tokens(text) > self.limits.resident_tokens:
             return {"error": "常驻超出预算，请缩短"}
         self.changes[path] = text
+        self.pending_writes.discard(path)
         return {"draft": path, "characters": len(text), "committed": False}
 
     def tools(self):
@@ -132,6 +142,7 @@ class Work:
         def create_file(path: str, text: str):
             """为本次可写范围内不存在的文件暂存 UTF-8 Markdown。"""
             with self.lock:
+                self.pending_writes.add(path)
                 if path not in self.writable:
                     return {"error": "超出本次可写范围"}
                 _, exists = self.read(path)
@@ -143,6 +154,7 @@ class Work:
         def edit_file(path: str, old: str, new: str):
             """用唯一的原文片段替换或追加，编辑前先 read_file。"""
             with self.lock:
+                self.pending_writes.add(path)
                 if path not in self.writable or (path not in self.read_paths and path not in self.changes):
                     return {"error": "无权编辑或尚未读取"}
                 current, _ = self.read(path)

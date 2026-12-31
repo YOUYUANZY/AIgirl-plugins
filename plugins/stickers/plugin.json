@@ -1,18 +1,28 @@
 {
   "id": "stickers",
   "title": "表情",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "help": {
-    "description": "聊天点笑脸选图，也可以给表情加私梗。",
-    "usage": "首次点「导入第一张」，保存到图库后选图。点「选梗」可指定这次的含义。选图只修改草稿，按发送键才发出。",
+    "description": "聊天时点笑脸插入 emoji，或用自己的表情包接梗。",
+    "usage": "点 Emoji 里的表情就能插到光标处，可以连选。切到「我的表情」可导入图片、选图和选梗。写好后再点发送。",
     "example": "把一张星空图的含义设成「想你了，来窗边」，只让小满知道这个梗。"
+  },
+  "material_help": {
+    "suggestions": {
+      "description": "开启表情线索后，普通即时聊天中当前文字命中可用表情的短标签或可见梗名时，提示一个原句里的检索词。",
+      "usage": "在表情的伴侣设置中开启并保存。需保留找表情和发送媒体工具。线索本身不附图，不调用模型。",
+      "example": "对方说“想要抱抱”，图库里有可用的“抱抱”标签时，可以用“抱抱”找表情。"
+    }
   },
   "host_api": 2,
   "requires": [
     "page",
     "page_data",
+    "draft_insert",
     "image_library",
     "candidate_images",
+    "context",
+    "material_sources",
     "command",
     "plugin_storage",
     "event",

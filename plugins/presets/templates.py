@@ -35,7 +35,8 @@ def script_context(context, inputs, mode, dependencies):
     turn = context.turn
     def message(row):
         return {**row, "sequence": row["seq"], "mode": mode, "body": row["content"]}
-    history = [message(row) for row in context.read_facts({"id": "host.history", "version": 1})["value"]]
+    history_fact = context.read_facts({"id": "host.history", "version": 1})
+    history = [message(row) for row in history_fact["value"]]
     cause = context.read_facts({"id": "host.trigger", "version": 1})["value"]
     current = None
     if cause["kind"] == "normal":
@@ -51,7 +52,8 @@ def script_context(context, inputs, mode, dependencies):
                  for item in inputs if item.kind == "material" and item.text is not None]
     return {
         "history": history, "summaries": [], "materials": materials, "current_input": current,
-        "facts": {d.id: context.read_facts({"id": d.id, "version": d.version}) for d in dependencies},
+        "facts": {d.id: history_fact if d.id == "host.history" and d.version == 1
+                  else context.read_facts({"id": d.id, "version": d.version}) for d in dependencies},
         "persona": {}, "character_card": {}, "companion": companion,
         "user": {"name": "用户"}, "profile": {}, "mode": mode, "model": turn.model_id,
         "now": turn.now, "local_now": cause["local_now"], "timezone": cause["timezone"], "trigger": cause["kind"],

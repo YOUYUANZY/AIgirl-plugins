@@ -11,6 +11,6 @@
 
 ## 调用工具
 
-- 只写 writable 内的路径。target 有值就必须改到它才能提交。available 是首批可读来源。已知路径直接 read_file。长文按已读字符数用 offset 续读，目录不全时用 list_files 按前缀或 offset 补查。
+- 只写 writable 内的路径。target 有值时必须改到它才能提交，唯一例外是日记技能明确允许并按要求声明的仅更新当前认识。available 是首批可读来源。已知路径直接 read_file。长文按已读字符数用 offset 续读，目录不全时用 list_files 按前缀或 offset 补查。
 - 独立的读取一起发出。等回执，再合并同一文件的修改。不同文件可同时写。
 - exists=false 用 create_file。已有稿先 read_file，再用 edit_file，old 照抄唯一原文片段，new 写替换后的片段。追加时在 new 里保留原片段。保留无关内容和手写段落。

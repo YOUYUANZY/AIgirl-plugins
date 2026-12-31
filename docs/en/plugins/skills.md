@@ -2,7 +2,7 @@
 
 [简体中文](../../../plugins/skills/README.md)
 
-Skills are short instructions that help a chat model decide when and how to use its tools. The plugin comes with **Recall exact wording (回想原话)**, **Send a voice message (发送语音)**, and **Pick a sticker (挑选表情)**. Open **插件 → 技能**, select a companion and choose the tab with their name followed by **· 试算**. Enter a sentence and click **试算** to see which instructions reach the model.
+Skills are short instructions that help a chat model decide when and how to use its tools. Open **插件 → 技能**, select a companion and choose the tab with their name followed by **· 试算**. Enter a sentence and click **试算** to see which instructions reach the model.
 
 **Before upgrading to AIgirl 1.2.0**, copy custom skills and edited built-in instructions to a text file while the old plugin is still enabled. Note the required tools, global defaults and per-companion choices. Plugin API v2 does not import old host key-value settings automatically. Follow the [upgrade steps](https://github.com/YOUYUANZY/AIgirl/blob/main/docs/en/install.md#upgrade-from-an-earlier-version) to disable old plugins, restart, update the app and install and enable the new plugin. Restore your text and choices from the saved notes.
 
@@ -39,8 +39,11 @@ Enter a sample message and click **试算**. Expand **查看本次带入的技�
 | Built-in skill | Required functions |
 | --- | --- |
 | Recall exact wording | `chat_history__search` |
+| Recall shared experiences (回想共同经历) | `memory__recall` |
 | Send a voice message | `voice__prepare` and `send_media` |
 | Pick a sticker | `stickers__search` and `send_media` |
+
+Use chat history to check who said what. **Recall shared experiences** suggests consulting a diary or a review when context is missing. It is on by default and requires [Memory](memory.md) and its recall tool for this companion. The guide itself reads no files and starts no organizer. If the model calls the tool, the next chat request includes the results and may cost extra. **Pick a sticker** suggests letting a picture speak for itself and avoiding recent repeats. The model chooses whether to send one.
 
 All required functions must be available in the current turn. Enabling a skill leaves tool permissions unchanged. Disabling a skill still allows the model to call the tool. Use [Tool Manager (工具管理)](tool_manager.md) to restrict calls.
 
@@ -56,7 +59,7 @@ AIgirl reads saved skills when it first assembles a reply. A change saved while 
 
 Skill text counts toward input tokens on every request that includes it and may add to the cost. Follow-up steps after a tool call are billed normally. The usual logging and history rules apply to model inputs and published messages.
 
-In [config.toml](../../../plugins/skills/config.toml), `max_enabled_chars` defaults to 1,600 characters, including headings, function names, text, and separators. Every enabled skill counts toward this editing limit, even if a required tool is temporarily unavailable. Saving checks the combination for the scope you are editing, either global defaults or the current companion.
+In [config.toml](../../../plugins/skills/config.toml), `max_enabled_chars` defaults to 1,720 characters, including headings, function names, text, and separators. Skills 1.2.0 adds 120 characters to accommodate the new recall guide even if existing skills filled the previous default allowance. Every enabled skill counts toward this editing limit, even if a required tool is temporarily unavailable. Saving checks the combination for the scope you are editing, either global defaults or the current companion.
 
 If a global edit, plugin update, or lower limit puts one companion over the cap, AIgirl leaves skills out of that companion’s requests. Chat still works. You can shorten the text or disable skills in stages. The instructions return once the total is within the limit.
 

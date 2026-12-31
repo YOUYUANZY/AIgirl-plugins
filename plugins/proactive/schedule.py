@@ -8,6 +8,18 @@ from harness_host.sdk import TurnRequest
 from .plan import Book, Claim, CONFIG, latest, stamp, writing
 
 
+CONNECTION_FAILED = "日常联系时模型连接失败，未发送消息"
+
+
+def daily_connection_failure(turn):
+    if not turn or turn["status"] != "failed" or turn["path"] != "event_reply":
+        return False
+    result = turn.get("result") or {}
+    return (result.get("trigger") == "event" and result.get("job") == "daily" and
+            result.get("code") == "model_connection" and result.get("published_count") == 0 and
+            not result.get("silent"))
+
+
 def select(book, now):
     s = book.state
     if s.change:
@@ -136,16 +148,20 @@ def settle(book, now):
             s.appointments.pop(current.id)
 
     count = result.get("published_count", 0)
+    details = {}
     if pending.first:
         label = (f"已发 {count} 条" if done else f"中途停止，已保留 {count} 条")
         if pending.interrupted:
             label += "，你已接话"
     elif done:
         label = "这次选择了安静"
+    elif daily and daily_connection_failure(turn):
+        label = CONNECTION_FAILED
+        details["cursor"] = pending.expected_last_message_id
     else:
         label = {"expired": "已错过", "revoked": "已撤销", "configuration": "配置已变，请重新授权",
                  "interrupted": "已中断", "limit": "达到当日上限"}.get(decision, "这次未发出")
-    s.record(now, label, pending.reply or pending.operation, job=pending.job, first=pending.first)
+    s.record(now, label, pending.reply or pending.operation, job=pending.job, first=pending.first, **details)
     choice = s.choice if s.choice and s.choice.operation == pending.reply else None
     if choice:
         s.choice = None

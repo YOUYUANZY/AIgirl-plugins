@@ -37,7 +37,8 @@ function summaryText(block, parent) {
   if (block.enabled === false) return "已停用";
   switch (block.kind) {
     case "text": case "projection": return block.text.trim() || "点击填写正文";
-    case "history": return block.recent ? "最近 " + block.recent + " 条" : "按上下文长度带入聊天记录";
+    case "history": return draft.context_window_tokens == null
+      ? "总 Token 上限跟随模型" : "预设总上限 · " + draft.context_window_tokens + " Token";
     case "input": return "当前消息或主动联系事件";
     case "role": return "当前角色自带的指令";
     case "materials": return summaries.get(block).row.querySelector(".group-sources") ? "" : "当前没有随组带入的来源";
@@ -46,7 +47,13 @@ function summaryText(block, parent) {
       if (!source) return "当前不可用";
       if (previewPlan) {
         const rows = materialRows(block);
-        return rows.length ? rows.map(excerpt).join(" · ") : "本次预览未带入";
+        if (!rows.length) return "本次预览未带入";
+        const notes = rows.filter(item => item.kind === "text");
+        if (notes.length) {
+          const current = rows.find(item => item.kind === "material");
+          return (current ? excerpt(current) + " · " : "") + "历史标注 " + notes.length + " 处";
+        }
+        return rows.map(excerpt).join(" · ");
       }
       if (!source.readable) return "正文不可预览";
       if (!source.preview) return "仅正式聊天生成";
@@ -286,15 +293,20 @@ function arrangementRow(block, index, parent) {
     titleInput.oninput = () => { block.title = titleInput.value; name.textContent = block.title; changeDraft(); };
     body.append(label("条目名称", titleInput), templateField("随消息模板（EJS）",
       editor(block.text, value => { block.text = value; }, 7), "ejs", "projection", block));
-  } else if (block.kind === "history" && block.recent != null) {
-    const recent = numberInput(block.recent, true, (value) => { block.recent = value; changeDraft(); });
-    recent.placeholder = "全部";
-    body.append(label("最近历史条数", recent));
+  } else if (block.kind === "history") {
+    body.append(button("设置总 Token 上限", () => {
+      byId("preset-settings").open = true;
+      const limit = byId("window-limit");
+      limit.scrollIntoView({block:"center"});
+      limit.focus({preventScroll:true});
+    }));
+    if (sources.some(item => item.history_projection) || draft.history_projection != null) body.append(historyOptions());
   } else if (block.kind === "source") {
     if (parent?.enabled === false) body.append(groupOptions(block, parent));
     body.append(node("p", [block.source, block.item_id, !source ? "当前不可用" : ""]
       .filter(Boolean).join(" · "), "muted"));
     if (source) body.append(sourceGuide(source, block.item_id));
+    if (source?.history_projection && !draft.blocks.some(item => item.kind === "history")) body.append(historyOptions());
   }
   body.append(positionTools(block, parent, source));
   row.append(body);
@@ -306,6 +318,14 @@ function arrangementRow(block, index, parent) {
     if (group.childElementCount) row.append(group);
   }
   return row;
+}
+
+function historyOptions() {
+  const states = {auto: "自动 · 有随消息模板时优先用模板", on: "始终带入 · 可与模板叠加", off: "不带入插件标注"};
+  const choice = draft.history_projection == null ? "auto" : draft.history_projection ? "on" : "off";
+  return label("插件历史标注", picker(states, choice, value => {
+    draft.history_projection = value === "auto" ? null : value === "on";
+  }));
 }
 
 function renderBlocks() {

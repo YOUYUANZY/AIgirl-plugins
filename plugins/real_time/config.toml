@@ -1,2 +1,7 @@
-# 两条公开消息之间达到此间隔时提供现实时间，单位分钟。
+# 保存插件设置前使用以下默认值。间隔为 0 时，逐条提供时间。
+current_enabled = true
+history_enabled = true
+tool_enabled = true
 minimum_gap_minutes = 10
+current_format = "YYYY-MM-DD HH:mmZ dddd"
+history_format = "YYYY-MM-DD HH:mm"

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>现实时间</title>
+  <link rel="stylesheet" href="/native/ui/theme.css">
+  <script src="/native/ui/theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="/native/ui/page-client.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>聊天中的时间</h1>
+    <p>所有伴侣共用。这里只设置模型能看到的时间。</p>
+  </header>
+  <p id="loading" role="status">正在读取设置…</p>
+  <form hidden novalidate>
+    <section>
+      <div class="row">
+        <div>
+          <label for="minimum_gap_minutes">提示间隔</label>
+          <p id="range"></p>
+        </div>
+        <div class="minutes">
+          <input id="minimum_gap_minutes" type="number" min="0" step="1" required aria-describedby="range">
+          <span>分钟</span>
+        </div>
+      </div>
+      <div class="row option">
+        <div>
+          <label for="current_enabled">当前时间</label>
+          <p>首次聊天、跨天或达到间隔时提示。伴侣主动联系时，应用会自动提供当前时间。</p>
+          <output for="current_format current_enabled" id="current_preview"></output>
+        </div>
+        <input id="current_enabled" type="checkbox" role="switch">
+      </div>
+      <div class="row option">
+        <div>
+          <label for="history_enabled">历史分段</label>
+          <p>在模型看到的第一条历史消息前标注时间，跨天或达到间隔时再标一次。</p>
+          <output for="history_format history_enabled" id="history_preview"></output>
+        </div>
+        <input id="history_enabled" type="checkbox" role="switch">
+      </div>
+      <details>
+        <summary>自定义时间格式</summary>
+        <div class="format">
+          <label>当前时间格式<input id="current_format" maxlength="64" spellcheck="false"></label>
+          <label>历史时间格式<input id="history_format" maxlength="64" spellcheck="false"></label>
+        </div>
+        <p>年 YYYY、月 MM、日 DD、时 HH 和分 mm 各用一次。可加秒 ss、星期 dddd 和时区偏移 Z。</p>
+        <p>例如 <code>YYYY年MM月DD日 dddd HH:mm</code>。格式预览使用打开页面时的本机时间。</p>
+      </details>
+      <div class="row option">
+        <div>
+          <label for="tool_enabled">允许伴侣查询时间</label>
+          <p>按需读取本机时间，受工具管理和主动会话授权限制。查询后模型继续回复可能产生费用。</p>
+        </div>
+        <input id="tool_enabled" type="checkbox" role="switch">
+      </div>
+    </section>
+    <footer>
+      <button id="reset" type="button">恢复默认</button>
+      <span id="status" role="status"></span>
+      <button id="discard" type="button" hidden>放弃修改</button>
+      <button id="save" type="button" disabled>保存设置</button>
+    </footer>
+  </form>
+  <p id="error" role="alert"></p>
+  <button id="reload" type="button" hidden>重新读取</button>
+</body>
+</html>

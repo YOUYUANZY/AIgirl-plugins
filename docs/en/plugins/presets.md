@@ -31,24 +31,38 @@ Use a preset to change how your companion talks or check which memories the mode
 
 Expand a source for its description and example. **单独取样** samples that source alone, even if disabled. It uses your sample or the text “样例消息” when blank and skips the draft templates. Some sources limit previews or generate content only during a real chat.
 
-**Use 预览请求 to check the full preset.** For example, **现实时间** normally needs a gap of at least ten minutes. On a first chat or after a shorter gap, you may see **本轮无材料**. The example shown in the help stays out of the request.
+Open **预览请求** to see the assembled request. **现实时间** supplies the current time on first contact, on a new local day or after a gap of at least ten minutes by default. During a continuous conversation, only historical timestamps may appear. Check **完整请求与用量明细** to see the messages they mark.
+
+Under **历史 → 插件历史标注**, an enabled projection template takes precedence by default. Select **始终带入** to combine the two or **不带入插件标注** to keep only the current time from the plugin. Disabling the source in **发送前材料** removes both kinds of automatic hints. The clock page and tool settings control time lookup separately.
 
 Click an item under **未带入** to find its place in the layout. If its group is disabled, **只加这一项** places that source after the group. **开启整组** enables the group. Dragging a source out or toggling it separately gives it its own position and switch. Its group then skips it. **恢复默认位置** returns it to the group, so it is omitted if the group is missing or off.
 
 ## Delivery and context
 
-Open **预设名称与发送设置** to choose **即时回复发送方式**. The default **允许正文直接发送** allows direct text replies. With **通过工具发送**, the companion must use a delivery tool for text or media. A plain text response gets one chance to correct the omission, which can add a model step.
+Open **预设名称、发送方式与 Token 上限** to choose **即时回复发送方式**. The default **允许正文直接发送** allows direct text replies. With **通过工具发送**, the companion must use a delivery tool for text or media. A plain text response gets one chance to correct the omission, which can add a model step.
 
-The total context limit follows the model by default. You can set a smaller limit, leave generation fields blank to inherit model settings, or clear a message count set in an older preset. If space runs out, AIgirl drops the oldest turns from the request. Your chat history stays intact. Removing the history entry also removes its delivery records from the request.
+### Set the token budget
 
-Open **完整请求与用量明细** in the preview to inspect retained history, instructions, tool definitions, results and estimated input. Unknown window sizes and output reserves are labeled. Without a known output cap, the window limits estimated input only. Estimates use `cl100k_base`. The provider reports actual usage.
+Leave **总上下文上限（Token）** blank to follow the model. If you enter a value, AIgirl uses the lower of the known limits from the preset (`context_window_tokens`) and the model. If neither is known, the host imposes no additional window. Blank generation fields inherit model settings.
+
+Before each request, the host estimates the tokens needed for instructions, materials, history, annotations, current input, tool definitions and results. It reserves space for the output limit when known. Otherwise the window covers estimated input only. If the request exceeds the budget, the host drops the oldest history groups first. Each user message or proactive contact starts a group. The host recalculates after tool results arrive. If the request still exceeds the budget without any history, that step stops before sending. Your original chat stays on the timeline.
+
+Click **预览请求** and expand **完整请求与用量明细** to inspect the budget and retained history. The message count shows the result for this request. Shorter messages usually allow more history to fit. Preview makes no model calls. Estimates use `cl100k_base`. The provider reports actual usage.
+
+The history entry, ST macros, EJS `history` and `facts["host.history"].value` start with the full candidate history supplied by the host. Filters written into templates still apply. Messages with history references can be dropped with their groups. Text copied into a fixed instruction without those references consumes tokens, and the host cannot remove individual older messages from it. Removing the history entry also removes its delivery records from the request.
 
 In interactive chat, `<system_card>`, `<tools>`, `<delivery>` and `<delivery_record>` mark system guidance, available tools, delivery instructions and prior sends. `<role>`, `<material>`, `<preset>`, `<annotation>` and `<event>` distinguish role instructions, plugin material, preset instructions, message annotations and events. Tool definitions supply parameter details. AIgirl inserts these tags for you.
+
+### Upgrade older presets
+
+Restart AIgirl after updating to 3.10.0. When reading or importing a preset, the plugin ignores `recent` on history entries and the top-level `history_window` field. It keeps existing token limits without converting old message counts, turn counts or pauses into tokens. Upgrading and previewing leave the original intact. Saved and exported presets omit both obsolete fields.
+
+Previously restricted presets may now include more history and cost more in live chats. Copy the preset first, reduce the token limit if needed and preview the request. Importing opens a new draft. Saving a copy leaves the current selection in place until you apply it. Editing an active original affects future conversations for everyone using it. After switching presets, preview the new arrangement under **主动会话** and review the proactive contact grant.
 
 ## Templates, variables and files
 
 - Use **插入** to search by Chinese label or field name. **看取值** evaluates a sample with the current companion and draft. External fields register their source and major version. Dependencies can be made optional or removed. For example, `facts["host.tools"].value.some(t => t.name === "voice__prepare")` checks whether the voice tool is available.
-- **时间分段示例** uses EJS to annotate historical gaps of at least ten minutes. Edit `minimumMinutes` to adjust the threshold. Start a blank rule with **随消息编排** and use `annotate(place.id, "before", text)` or `"after"`. Positions are recalculated when earlier history drops out.
+- **时间分段示例** uses EJS to mark the first visible message, a local date change or a gap of at least ten minutes with an absolute timestamp. Edit `minimumMinutes` to adjust the threshold. Start a blank rule with **随消息编排** and use `annotate(place.id, "before", text)` or `"after"`. Positions are recalculated when earlier history drops out.
 - Under **•••**, choose **新建 ST 布局** or **导入 JSON**. Review the compatibility report after importing a SillyTavern (ST) file. Plain ST text stays literal until you select EJS. Edit order, switches, roles, history depth, EJS message lists, chat completion settings and outgoing regular expressions. Preview errors identify the entry, available line number or rule name.
 - ST supports `{{isodate}}`, `{{isotime}}`, `{{idleDuration}}`, `{{timeDiff::left::right}}`, conditions and variable macros. EJS offers `emit`, `emitCurrent`, `emitHistory`, `emitSummaries`, `macros` and variable helpers. Read available content from `materials` and the previous timestamp from `history.at(-1)?.created_at`. Each template runs in a separate V8 environment.
 - **变量默认值** belongs to the preset. Under **当前变量**, `local` belongs to one companion and `global` is shared across this instance. Preview shows proposed changes. A real chat saves changes before the first model request, even if the companion ultimately stays silent.

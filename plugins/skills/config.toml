@@ -1,4 +1,4 @@
-max_enabled_chars = 1600
+max_enabled_chars = 1720
 
 [builtin.history]
 title = "回想原话"
@@ -11,3 +11,7 @@ tools = ["voice__prepare", "send_media"]
 [builtin.stickers]
 title = "挑选表情"
 tools = ["stickers__search", "send_media"]
+
+[builtin.recall]
+title = "回想共同经历"
+tools = ["memory__recall"]

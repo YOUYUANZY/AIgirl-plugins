@@ -8,6 +8,7 @@ from tomllib import load
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 import json
+import re
 import sqlite3
 from urllib.parse import quote
 from uuid import uuid4
@@ -296,6 +297,10 @@ def picture_items(db, session, *, categories=False):
 Positive = Annotated[int, Field(strict=True, gt=0)]
 
 
+with Path(__file__).with_name("config.toml").open("rb") as config_file:
+    CONFIG = load(config_file)
+
+
 class SelectionOptions(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     count: Positive
@@ -303,6 +308,7 @@ class SelectionOptions(BaseModel):
     word_weight: Positive
     pair_weight: Positive
     vision: Literal["auto", "text"]
+    suggestions: bool = Field(default=CONFIG["selection"]["suggestions"], strict=True)
 
     @field_validator("order")
     @classmethod
@@ -312,8 +318,7 @@ class SelectionOptions(BaseModel):
         return order
 
 
-with Path(__file__).with_name("config.toml").open("rb") as config_file:
-    DEFAULT_SELECTION = SelectionOptions.model_validate(load(config_file)["selection"])
+DEFAULT_SELECTION = SelectionOptions.model_validate(CONFIG["selection"])
 
 
 def selection_options(db, session):
@@ -350,6 +355,38 @@ def rank(query, text, options):
             + sum(options.pair_weight for i in range(len(query) - 1) if query[i:i + 2] in text))
 
 
+def eligible(item, session):
+    return can_send_image(item["audience"], session) and (not item["requires_lore"] or bool(item["lores"]))
+
+
+def suggested_word(ctx: Context, text: str) -> str | None:
+    limits = CONFIG["suggestion_limits"]
+    if not text or len(text) > limits["input_chars"] or text.startswith(("[图片]", "[图片，仅有文字记录]")):
+        return None
+    session = ctx.session_id
+    with database(ctx) as db:
+        if not db or not enabled(db, session) or not selection_options(db, session).suggestions:
+            return None
+        items = picture_items(db, session)
+
+    matches = set()
+    for item in items:
+        if item["less"] or not eligible(item, session):
+            continue
+        lores = item["lores"]
+        if any(lore["avoid"] and lore["avoid"] in text for lore in lores):
+            continue
+        for term in [*item["tags"], *(lore["name"] for lore in lores)]:
+            if not 2 <= len(term) <= limits["word_chars"] or term not in text:
+                continue
+            # 只取原句中的短词，不把图库自由文本、分隔符或半个英文单词放进系统材料。
+            if not re.fullmatch(r"[A-Za-z0-9\u3400-\u9fff]+", term):
+                continue
+            if re.search(r"(?<![A-Za-z0-9_])" + term + r"(?![A-Za-z0-9_])", text):
+                matches.add(term)
+    return max(matches, key=lambda word: (len(word), text.rfind(word)), default=None)
+
+
 def candidates(ctx, query, tags):
     with database(ctx) as db:
         if not db or not enabled(db, ctx.session_id):
@@ -362,8 +399,7 @@ def candidates(ctx, query, tags):
     browse = not query.strip()
     matched, other = [], []
     for item in items:
-        if (not can_send_image(item["audience"], ctx.session_id) or not required_tags.issubset(item["tags"])
-                or (item["requires_lore"] and not item["lores"])):
+        if not eligible(item, ctx.session_id) or not required_tags.issubset(item["tags"]):
             continue
         details = [explanation(lore) for lore in item["lores"]]
         score = rank(query, " ".join([item["name"], item["description"], *item["tags"], *details]), options)
@@ -405,7 +441,7 @@ def _save_selection(db: sqlite3.Connection, ctx: Context, args: dict) -> None:
     except ValidationError:
         raise invalid("请使用正整数、有效的看图方式，并将三个排序依据各选择一次") from None
     db.execute("INSERT OR REPLACE INTO selection_preferences(session,options) VALUES(?,?)",
-               (ctx.session_id, options.model_dump_json()))
+               (ctx.session_id, options.model_dump_json(exclude_defaults=True)))
 
 
 def _set_enabled(db: sqlite3.Connection, ctx: Context, args: dict) -> None:
